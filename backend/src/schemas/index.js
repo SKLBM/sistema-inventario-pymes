@@ -1,0 +1,134 @@
+'use strict';
+
+const { z } = require('zod');
+
+/**
+ * Esquemas de validación de entrada (PC3).
+ *
+ * Definen tipos, campos obligatorios y rangos admitidos para cada operación.
+ * El middleware `validar` los aplica antes de que la solicitud alcance la capa
+ * de negocio, de modo que ningún dato inválido llegue a la base de datos.
+ */
+
+const idParam = z.object({
+  id: z.coerce.number().int().positive('El identificador debe ser un número positivo.'),
+});
+
+const login = z.object({
+  email: z.string().trim().email('Debe ingresar un correo electrónico válido.'),
+  password: z.string().min(1, 'La contraseña es obligatoria.'),
+});
+
+const crearProducto = z.object({
+  sku: z
+    .string()
+    .trim()
+    .min(2, 'El SKU debe tener al menos 2 caracteres.')
+    .max(40, 'El SKU no puede superar los 40 caracteres.'),
+  nombre: z
+    .string()
+    .trim()
+    .min(2, 'El nombre del producto es obligatorio.')
+    .max(160, 'El nombre no puede superar los 160 caracteres.'),
+  idCategoria: z.coerce.number().int().positive().nullable().optional(),
+  precioCosto: z.coerce
+    .number()
+    .min(0, 'El precio de costo no puede ser negativo.')
+    .default(0),
+  stockActual: z.coerce
+    .number()
+    .int('El stock debe ser un número entero.')
+    .min(0, 'El stock inicial no puede ser negativo.')
+    .default(0),
+  stockMinimo: z.coerce
+    .number()
+    .int('El stock mínimo debe ser un número entero.')
+    .min(0, 'El stock mínimo no puede ser negativo.')
+    .default(0),
+});
+
+const actualizarProducto = crearProducto.partial();
+
+const registrarMovimiento = z.object({
+  idProducto: z.coerce.number().int().positive('Debe indicar un producto válido.'),
+  tipo: z.enum(['ENTRADA', 'SALIDA'], {
+    message: 'El tipo de movimiento debe ser ENTRADA o SALIDA.',
+  }),
+  // PC3 - la cantidad debe ser un entero estrictamente mayor que cero.
+  cantidad: z.coerce
+    .number()
+    .int('La cantidad debe ser un número entero.')
+    .positive('La cantidad debe ser mayor que cero.'),
+  motivo: z.enum(['VENTA', 'MERMA', 'DEVOLUCION', 'COMPRA', 'AJUSTE']).nullable().optional(),
+  idProveedor: z.coerce.number().int().positive().nullable().optional(),
+  observacion: z.string().trim().max(500).nullable().optional(),
+});
+
+const filtroMovimientos = z.object({
+  idProducto: z.coerce.number().int().positive().optional(),
+  tipo: z.enum(['ENTRADA', 'SALIDA']).optional(),
+  desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato de fecha esperado: AAAA-MM-DD.').optional(),
+  hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato de fecha esperado: AAAA-MM-DD.').optional(),
+  limite: z.coerce.number().int().positive().max(1000).default(100),
+});
+
+const filtroProductos = z.object({
+  buscar: z.string().trim().min(1).optional(),
+  idCategoria: z.coerce.number().int().positive().optional(),
+  soloAlertas: z
+    .enum(['true', 'false'])
+    .transform((valor) => valor === 'true')
+    .optional(),
+});
+
+const filtroReportes = z.object({
+  desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato de fecha esperado: AAAA-MM-DD.').optional(),
+  hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato de fecha esperado: AAAA-MM-DD.').optional(),
+  idCategoria: z.coerce.number().int().positive().optional(),
+  tipo: z.enum(['ENTRADA', 'SALIDA']).optional(),
+});
+
+const crearUsuario = z.object({
+  nombre: z.string().trim().min(3, 'El nombre es obligatorio.').max(120),
+  email: z.string().trim().email('Debe ingresar un correo electrónico válido.'),
+  password: z
+    .string()
+    .min(8, 'La contraseña debe tener al menos 8 caracteres.')
+    .max(72, 'La contraseña no puede superar los 72 caracteres.'),
+  rol: z.enum(['ADMINISTRADOR', 'ENCARGADO'], {
+    message: 'El rol debe ser ADMINISTRADOR o ENCARGADO.',
+  }),
+});
+
+const actualizarUsuario = z.object({
+  nombre: z.string().trim().min(3).max(120).optional(),
+  password: z.string().min(8).max(72).optional(),
+  rol: z.enum(['ADMINISTRADOR', 'ENCARGADO']).optional(),
+  activo: z.boolean().optional(),
+});
+
+const crearCategoria = z.object({
+  nombre: z.string().trim().min(2, 'El nombre de la categoría es obligatorio.').max(80),
+  descripcion: z.string().trim().max(400).nullable().optional(),
+});
+
+const crearProveedor = z.object({
+  nombre: z.string().trim().min(2, 'El nombre del proveedor es obligatorio.').max(120),
+  contacto: z.string().trim().max(120).nullable().optional(),
+  telefono: z.string().trim().max(40).nullable().optional(),
+});
+
+module.exports = {
+  idParam,
+  login,
+  crearProducto,
+  actualizarProducto,
+  registrarMovimiento,
+  filtroMovimientos,
+  filtroProductos,
+  filtroReportes,
+  crearUsuario,
+  actualizarUsuario,
+  crearCategoria,
+  crearProveedor,
+};

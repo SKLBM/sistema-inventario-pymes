@@ -1,0 +1,28 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno (nunca se versionan)
+.env
+.env.local
+.env.*.local
+
+# Compilados y cobertura
+dist/
+build/
+coverage/
+
+# Registros
+*.log
+npm-debug.log*
+
+# Editor y sistema operativo
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Respaldos de base de datos
+*.dump
+*.sql.gz
+backups/

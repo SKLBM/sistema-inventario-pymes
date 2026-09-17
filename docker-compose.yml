@@ -1,0 +1,44 @@
+# Entorno local de desarrollo (sección 5.4 del portafolio).
+# Levanta PostgreSQL con la misma versión mayor que se usará en producción,
+# garantizando paridad entre el ambiente local y el desplegado en la nube.
+#
+#   docker compose up -d      levantar la base de datos
+#   docker compose down       detener (los datos se conservan en el volumen)
+#   docker compose down -v    detener y borrar los datos
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: inventario-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: inventario
+      TZ: America/Santiago
+    ports:
+      - '5432:5432'
+    volumes:
+      - datos-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d inventario']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Base de datos separada para la suite de pruebas automatizadas.
+  db-test:
+    image: postgres:16-alpine
+    container_name: inventario-db-test
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: inventario_test
+    ports:
+      - '5433:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+
+volumes:
+  datos-postgres:
