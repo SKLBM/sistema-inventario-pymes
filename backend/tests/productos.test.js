@@ -142,4 +142,31 @@ describe('CP-PROD — Módulo de catálogo de productos', () => {
     expect(res.body.datos).toHaveProperty('productos_criticos');
     expect(res.body.datos).toHaveProperty('alertas_activas');
   });
+
+  test('CP-PROD-12: editar solo el mínimo conserva el precio de costo y los demás datos', async () => {
+    // Producto 4: Ampolleta LED, costo 1290 y mínimo 20.
+    const antes = await request(app).get('/api/productos/4').set('Authorization', `Bearer ${encargado}`);
+
+    const res = await request(app)
+      .put('/api/productos/4')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ stockMinimo: 25 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.datos.stock_minimo).toBe(25);
+    expect(res.body.datos.precio_costo).toBe(antes.body.datos.precio_costo);
+    expect(res.body.datos.nombre).toBe(antes.body.datos.nombre);
+    expect(res.body.datos.id_categoria).toBe(antes.body.datos.id_categoria);
+  });
+
+  test('CP-PROD-13: enviar la categoría en null deja el producto sin categoría', async () => {
+    const res = await request(app)
+      .put('/api/productos/5')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ idCategoria: null });
+
+    expect(res.status).toBe(200);
+    expect(res.body.datos.id_categoria).toBeNull();
+    expect(res.body.datos.categoria).toBeNull();
+  });
 });

@@ -62,6 +62,10 @@ async function crear(datos) {
  * Actualiza los datos del catálogo. El stock actual no se modifica desde aquí:
  * solo puede cambiar a través de un movimiento registrado, de modo que el
  * historial explique siempre cada variación de existencias.
+ *
+ * Los campos omitidos conservan su valor (COALESCE). La categoría admite NULL,
+ * por lo que se reemplaza solo cuando viene en la solicitud: enviarla en null
+ * deja el producto sin categoría.
  */
 async function actualizar(idProducto, datos) {
   await obtenerPorId(idProducto);
@@ -80,14 +84,15 @@ async function actualizar(idProducto, datos) {
     `UPDATE producto
         SET sku          = COALESCE($2, sku),
             nombre       = COALESCE($3, nombre),
-            id_categoria = COALESCE($4, id_categoria),
-            precio_costo = COALESCE($5, precio_costo),
-            stock_minimo = COALESCE($6, stock_minimo)
+            id_categoria = CASE WHEN $4::bool THEN $5::int ELSE id_categoria END,
+            precio_costo = COALESCE($6, precio_costo),
+            stock_minimo = COALESCE($7, stock_minimo)
       WHERE id_producto = $1`,
     [
       idProducto,
       datos.sku ?? null,
       datos.nombre ?? null,
+      datos.idCategoria !== undefined,
       datos.idCategoria ?? null,
       datos.precioCosto ?? null,
       datos.stockMinimo ?? null,

@@ -19,7 +19,10 @@ const login = z.object({
   password: z.string().min(1, 'La contraseña es obligatoria.'),
 });
 
-const crearProducto = z.object({
+// Campos editables del producto, sin valores por defecto. Zod 4 aplica los
+// .default() incluso dentro de .partial(), por lo que la edición no puede
+// derivar del esquema de alta: un campo omitido debe conservar su valor actual.
+const camposProducto = {
   sku: z
     .string()
     .trim()
@@ -30,24 +33,28 @@ const crearProducto = z.object({
     .trim()
     .min(2, 'El nombre del producto es obligatorio.')
     .max(160, 'El nombre no puede superar los 160 caracteres.'),
-  idCategoria: z.coerce.number().int().positive().nullable().optional(),
-  precioCosto: z.coerce
+  idCategoria: z.coerce.number().int().positive().nullable(),
+  precioCosto: z.coerce.number().min(0, 'El precio de costo no puede ser negativo.'),
+  stockMinimo: z.coerce
     .number()
-    .min(0, 'El precio de costo no puede ser negativo.')
-    .default(0),
+    .int('El stock mínimo debe ser un número entero.')
+    .min(0, 'El stock mínimo no puede ser negativo.'),
+};
+
+const crearProducto = z.object({
+  ...camposProducto,
+  idCategoria: camposProducto.idCategoria.optional(),
+  precioCosto: camposProducto.precioCosto.default(0),
   stockActual: z.coerce
     .number()
     .int('El stock debe ser un número entero.')
     .min(0, 'El stock inicial no puede ser negativo.')
     .default(0),
-  stockMinimo: z.coerce
-    .number()
-    .int('El stock mínimo debe ser un número entero.')
-    .min(0, 'El stock mínimo no puede ser negativo.')
-    .default(0),
+  stockMinimo: camposProducto.stockMinimo.default(0),
 });
 
-const actualizarProducto = crearProducto.partial();
+// El stock actual no forma parte de la edición: solo cambia mediante movimientos.
+const actualizarProducto = z.object(camposProducto).partial();
 
 const registrarMovimiento = z.object({
   idProducto: z.coerce.number().int().positive('Debe indicar un producto válido.'),
