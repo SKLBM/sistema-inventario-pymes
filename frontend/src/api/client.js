@@ -126,6 +126,15 @@ export const api = {
   listarCategorias: () => solicitar('/categorias'),
   listarProveedores: () => solicitar('/proveedores'),
   crearProveedor: (datos) => solicitar('/proveedores', { method: 'POST', body: datos }),
+  actualizarProveedor: (id, datos) => solicitar(`/proveedores/${id}`, { method: 'PUT', body: datos }),
+
+  // Sugerencia de compra y pedidos de compra
+  sugerenciasCompra: (params) => solicitar('/reposicion/sugerencias', { params }),
+  listarPedidos: (estado = 'PENDIENTE') => solicitar('/pedidos-compra', { params: { estado } }),
+  crearPedido: (datos) => solicitar('/pedidos-compra', { method: 'POST', body: datos }),
+  recibirPedido: (id, detalles) =>
+    solicitar(`/pedidos-compra/${id}/recibir`, { method: 'POST', body: { detalles } }),
+  cancelarPedido: (id) => solicitar(`/pedidos-compra/${id}/cancelar`, { method: 'POST' }),
 
   // Reportes
   reporteMovimientos: (params) => solicitar('/reportes/movimientos', { params }),

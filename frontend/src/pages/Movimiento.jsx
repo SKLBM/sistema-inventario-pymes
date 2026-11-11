@@ -136,7 +136,7 @@ export default function Movimiento({ tipo }) {
         <p className="text-sm text-slate-500">
           {esEntrada
             ? 'Recepción de productos desde un proveedor.'
-            : 'Venta, merma o devolución de productos.'}
+            : 'Venta, merma, vencimiento o devolución de productos. Solo las ventas cuentan para la sugerencia de compra.'}
         </p>
       </header>
 
@@ -216,6 +216,7 @@ export default function Movimiento({ tipo }) {
                     <>
                       <option value="VENTA">Venta</option>
                       <option value="MERMA">Merma o producto dañado</option>
+                      <option value="VENCIMIENTO">Vencimiento</option>
                       <option value="DEVOLUCION">Devolución a proveedor</option>
                       <option value="AJUSTE">Ajuste de inventario</option>
                     </>

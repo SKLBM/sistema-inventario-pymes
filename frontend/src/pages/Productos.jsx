@@ -21,6 +21,9 @@ const FORMULARIO_VACIO = {
   precioCosto: '',
   stockActual: '',
   stockMinimo: '',
+  idProveedor: '',
+  unidadCompra: '1',
+  vidaUtilDias: '',
 };
 
 /**
@@ -34,6 +37,7 @@ export default function Productos() {
 
   const [productos, setProductos] = useState(null);
   const [categorias, setCategorias] = useState([]);
+  const [proveedores, setProveedores] = useState([]);
   const [filtros, setFiltros] = useState({ buscar: '', idCategoria: '', soloAlertas: false });
   const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
   const [editando, setEditando] = useState(null);
@@ -64,6 +68,10 @@ export default function Productos() {
       .listarCategorias()
       .then(({ datos }) => setCategorias(datos))
       .catch(() => {});
+    api
+      .listarProveedores()
+      .then(({ datos }) => setProveedores(datos))
+      .catch(() => {});
   }, []);
 
   const actualizar = (campo) => (evento) => {
@@ -87,6 +95,9 @@ export default function Productos() {
       precioCosto: producto.precio_costo,
       stockActual: producto.stock_actual,
       stockMinimo: producto.stock_minimo,
+      idProveedor: producto.id_proveedor || '',
+      unidadCompra: String(producto.unidad_compra),
+      vidaUtilDias: producto.vida_util_dias ? String(producto.vida_util_dias) : '',
     });
     setErrores({});
     setMostrarFormulario(true);
@@ -105,6 +116,10 @@ export default function Productos() {
       idCategoria: formulario.idCategoria ? Number(formulario.idCategoria) : null,
       precioCosto: Number(formulario.precioCosto) || 0,
       stockMinimo: Number(formulario.stockMinimo) || 0,
+      idProveedor: formulario.idProveedor ? Number(formulario.idProveedor) : null,
+      // Vacío equivale a 1; un 0 o un decimal lo rechaza el backend junto al campo (PC3).
+      unidadCompra: formulario.unidadCompra === '' ? 1 : Number(formulario.unidadCompra),
+      vidaUtilDias: formulario.vidaUtilDias ? Number(formulario.vidaUtilDias) : null,
     };
 
     try {
@@ -240,6 +255,61 @@ export default function Productos() {
                   value={formulario.stockMinimo}
                   onChange={actualizar('stockMinimo')}
                   placeholder="0"
+                />
+              </Campo>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Campo
+                etiqueta="Proveedor habitual"
+                id="idProveedor"
+                error={errores.idProveedor}
+                ayuda="Agrupa la sugerencia de compra y define cada cuánto se pide."
+              >
+                <Seleccion
+                  id="idProveedor"
+                  value={formulario.idProveedor}
+                  onChange={actualizar('idProveedor')}
+                >
+                  <option value="">Sin proveedor habitual</option>
+                  {proveedores.map((p) => (
+                    <option key={p.id_proveedor} value={p.id_proveedor}>
+                      {p.nombre}
+                    </option>
+                  ))}
+                </Seleccion>
+              </Campo>
+
+              <Campo
+                etiqueta="Unidad de compra"
+                id="unidadCompra"
+                error={errores.unidadCompra}
+                ayuda="Se pide en múltiplos de esta cantidad (pack o caja)."
+              >
+                <Entrada
+                  id="unidadCompra"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={formulario.unidadCompra}
+                  onChange={actualizar('unidadCompra')}
+                />
+              </Campo>
+
+              <Campo
+                etiqueta="Vida útil (días)"
+                id="vidaUtilDias"
+                error={errores.vidaUtilDias}
+                ayuda="Déjalo vacío si el producto no vence."
+              >
+                <Entrada
+                  id="vidaUtilDias"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={formulario.vidaUtilDias}
+                  onChange={actualizar('vidaUtilDias')}
+                  placeholder="No vence"
                 />
               </Campo>
             </div>

@@ -48,16 +48,21 @@ export function AuthProvider({ children }) {
     setUsuario(null);
   }, []);
 
+  // Indica si el rol del usuario está entre los indicados, con la misma lista
+  // de roles que exige el backend en cada ruta (PC2).
+  const puede = useCallback((...roles) => roles.includes(usuario?.rol), [usuario]);
+
   const valor = useMemo(
     () => ({
       usuario,
       cargando,
       autenticado: Boolean(usuario),
       esAdministrador: usuario?.rol === 'ADMINISTRADOR',
+      puede,
       iniciarSesion,
       cerrarSesion,
     }),
-    [usuario, cargando, iniciarSesion, cerrarSesion]
+    [usuario, cargando, puede, iniciarSesion, cerrarSesion]
   );
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
