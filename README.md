@@ -31,6 +31,32 @@ en el código y al menos un caso de prueba automatizado que lo verifica:
 | PC5 — Evaluación de umbral mínimo | `src/services/movimiento.service.js` (`evaluarUmbral`) | CP-MOV-08 a CP-MOV-12 |
 | PC6 — Integridad transaccional | `src/config/db.js` (`withTransaction`) | CP-MOV-13, CP-MOV-14, CP-MOV-15 |
 
+El detalle de los 131 casos, incluidos los del módulo de sugerencia de compra, está en
+[docs/casos-de-prueba.md](docs/casos-de-prueba.md).
+
+---
+
+## Módulo de sugerencia de compra
+
+Evolución del módulo de alertas: además del stock mínimo que fija el encargado, el
+sistema calcula **cuánto pedir de cada producto a cada proveedor** según la venta real
+de las últimas semanas, sugiere un **mínimo** para las alertas y registra los
+**pedidos de compra** para saber qué viene en camino.
+
+- Revisión periódica por proveedor: cada pedido cubre la venta de R + L días (cada
+  cuántos días se le pide y cuánto demora en entregar) más un stock de seguridad según
+  el nivel de servicio elegido.
+- La venta diaria se calcula en hora de Chile, contando solo las ventas, con los días
+  sin ventas en 0 y excluyendo los días en que el producto estuvo sin stock.
+- Redondea a la unidad de compra (packs), limita los perecibles según su vida útil y
+  explica cada sugerencia en lenguaje simple.
+- Al recibir un pedido se registran las entradas con el mismo servicio de movimientos,
+  en una sola transacción: sube el stock, se cierran las alertas y queda en la bitácora.
+
+El método, la API, las decisiones de diseño y el resumen de cambios para el portafolio
+(modelo de datos, endpoints y eventos de auditoría) están en
+[docs/modulo-sugerencia-compra.md](docs/modulo-sugerencia-compra.md).
+
 ---
 
 ## Puesta en marcha
@@ -68,8 +94,13 @@ npm run dev               # API en http://localhost:4000
 Opcional — generar un historial de movimientos para las demostraciones:
 
 ```bash
-node db/demo.js 12        # 12 días de movimientos simulados
+npm run db:demo-reposicion   # 60 días de ventas para la sugerencia de compra (tras db:setup)
+node db/demo.js 12           # o bien 12 días de movimientos aleatorios para el dashboard
 ```
+
+`db:demo-reposicion` deja productos de venta estable, esporádica, con quiebres de stock,
+sin rotación, perecibles, sin historial suficiente y sin proveedor habitual, además de un
+pedido en camino. Siempre produce el mismo historial, relativo al día en que se ejecuta.
 
 ### 3. Frontend
 
@@ -97,9 +128,11 @@ npm run test:coverage     # con reporte de cobertura
 ```
 
 Las pruebas se ejecutan contra la base `inventario_test`, que se reinicia antes de
-cada caso. La suite cubre los seis puntos de control, incluyendo un caso de
-concurrencia (CP-MOV-15) que lanza diez salidas simultáneas sobre el mismo producto
-y verifica que el stock resultante sea consistente.
+cada caso. La suite (131 casos) cubre los seis puntos de control, incluyendo dos casos
+de concurrencia: CP-MOV-15 lanza diez salidas simultáneas sobre el mismo producto y
+CP-PED-14 cinco recepciones simultáneas del mismo pedido. Las pruebas de la sugerencia
+de compra corren con la sesión de PostgreSQL en UTC, para verificar que el corte de los
+días en hora de Chile no depende del servidor.
 
 ---
 
@@ -113,23 +146,28 @@ inventario-pymes/
 │   │   ├── schema.sql          Modelo entidad-relación (sección 5.2)
 │   │   ├── seed.sql            Datos iniciales
 │   │   ├── setup.js            Aplica esquema y datos
-│   │   └── demo.js             Historial de movimientos para demostraciones
+│   │   ├── demo.js             Historial de movimientos para demostraciones
+│   │   └── demo-reposicion.js  60 días de ventas para la sugerencia de compra
 │   ├── src/
-│   │   ├── config/             Configuración y pool de conexiones
+│   │   ├── config/             Configuración, pool de conexiones y parámetros
+│   │   │                       de la sugerencia de compra (reposicion.js)
 │   │   ├── middleware/         PC1, PC2, PC3 y manejo central de errores
 │   │   ├── schemas/            Esquemas de validación (Zod)
-│   │   ├── services/           Lógica de negocio: PC4, PC5, PC6
+│   │   ├── services/           Lógica de negocio: PC4, PC5, PC6, cálculo de la
+│   │   │                       sugerencia (reposicion.calculo.js) y pedidos
 │   │   ├── routes/             Endpoints de la API REST
 │   │   ├── app.js              Aplicación Express
 │   │   └── server.js           Punto de entrada
 │   └── tests/                  Casos de prueba por módulo
+├── docs/                       Casos de prueba, capturas y módulo de sugerencia de compra
 └── frontend/
     └── src/
         ├── api/                Cliente HTTP con manejo de sesión
         ├── context/            Estado de autenticación
         ├── components/         Componentes de interfaz reutilizables
-        └── pages/              Vistas: Login, Dashboard, Productos,
-                                Movimiento, Alertas, Reportes, Usuarios
+        └── pages/              Vistas: Login, Dashboard, Productos, Proveedores,
+                                Movimiento, Alertas, Sugerencia de compra,
+                                Pedidos en camino, Reportes, Usuarios
 ```
 
 ---
@@ -145,6 +183,12 @@ inventario-pymes/
 | `GET` | `/api/movimientos` | Historial de movimientos | autenticado |
 | `POST` | `/api/movimientos` | Registra entrada o salida (PC3–PC6) | ambos |
 | `GET` | `/api/alertas` | Alertas de stock mínimo | autenticado |
+| `PUT` | `/api/proveedores/:id` | Edición del proveedor, incluida su frecuencia de pedido y días de entrega | ambos |
+| `GET` | `/api/reposicion/sugerencias` | Sugerencia de compra por proveedor | ambos |
+| `GET` | `/api/pedidos-compra` | Pedidos de compra por estado | ambos |
+| `POST` | `/api/pedidos-compra` | Crea un pedido pendiente | ambos |
+| `POST` | `/api/pedidos-compra/:id/recibir` | Recibe el pedido y registra las entradas (PC3–PC6) | ambos |
+| `POST` | `/api/pedidos-compra/:id/cancelar` | Cancela un pedido pendiente | ambos |
 | `GET` | `/api/reportes/movimientos` | Reporte por período | autenticado |
 | `GET` | `/api/usuarios` | Gestión de usuarios y bitácora | administrador |
 
@@ -161,7 +205,8 @@ Medidas incorporadas según el OWASP Top 10 (sección 6.5 del portafolio):
 - Cabeceras de seguridad con Helmet y CORS restringido al origen del frontend.
 - Variables sensibles fuera del repositorio (`.env` no versionado).
 - Manejo centralizado de errores, sin exponer trazas al cliente.
-- Bitácora de accesos, intentos denegados y cambios sobre las cuentas.
+- Bitácora de accesos, intentos denegados, cambios sobre las cuentas, ediciones de
+  productos y proveedores, y alta, recepción y cancelación de pedidos de compra.
 
 ## Respaldos
 
