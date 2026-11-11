@@ -183,6 +183,28 @@ const crearProveedor = z.object({
 
 const actualizarProveedor = z.object(camposProveedor).partial();
 
+// Niveles de servicio admitidos (los de la tabla de factores z), escritos con
+// coma decimal para los mensajes.
+const nivelesServicio = [...reposicion.factoresZ.keys()].map((nivel) =>
+  nivel.toFixed(2).replace('.', ',')
+);
+
+const filtroSugerencias = z.object({
+  idProveedor: z.coerce.number().int().positive().optional(),
+  ventana: z.coerce
+    .number()
+    .int('La ventana debe ser un número entero de días.')
+    .min(reposicion.ventanaMinima, `La ventana debe ser de al menos ${reposicion.ventanaMinima} días.`)
+    .max(reposicion.ventanaMaxima, `La ventana no puede superar los ${reposicion.ventanaMaxima} días.`)
+    .default(reposicion.ventanaDias),
+  nivelServicio: z.coerce
+    .number()
+    .refine((nivel) => reposicion.factoresZ.has(nivel), {
+      message: `El nivel de servicio debe ser ${nivelesServicio.slice(0, -1).join(', ')} o ${nivelesServicio.at(-1)}.`,
+    })
+    .default(reposicion.nivelServicio),
+});
+
 module.exports = {
   idParam,
   login,
@@ -197,4 +219,5 @@ module.exports = {
   crearCategoria,
   crearProveedor,
   actualizarProveedor,
+  filtroSugerencias,
 };

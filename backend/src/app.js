@@ -14,6 +14,7 @@ const movimientosRoutes = require('./routes/movimientos.routes');
 const alertasRoutes = require('./routes/alertas.routes');
 const reportesRoutes = require('./routes/reportes.routes');
 const usuariosRoutes = require('./routes/usuarios.routes');
+const reposicionRoutes = require('./routes/reposicion.routes');
 const { categorias, proveedores } = require('./routes/catalogo.routes');
 
 const app = express();
@@ -41,6 +42,7 @@ app.use('/api/categorias', categorias);
 app.use('/api/proveedores', proveedores);
 app.use('/api/reportes', reportesRoutes);
 app.use('/api/usuarios', usuariosRoutes);
+app.use('/api/reposicion', reposicionRoutes);
 
 app.use(noEncontrado);
 app.use(manejadorErrores);
