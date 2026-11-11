@@ -51,8 +51,8 @@ export default function Dashboard() {
               day: '2-digit',
               month: '2-digit',
             }),
-            Entradas: fila.entradas,
-            Salidas: fila.salidas,
+            Ingresos: fila.entradas,
+            Retiros: fila.salidas,
           }))
         );
       })
@@ -86,7 +86,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Tarjeta titulo="Entradas y salidas de los últimos 10 días" className="lg:col-span-2">
+        <Tarjeta titulo="Ingresos y retiros de los últimos 10 días" className="lg:col-span-2">
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={serie} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
@@ -97,8 +97,8 @@ export default function Dashboard() {
                   contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Entradas" fill="#059669" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Salidas" fill="#e11d48" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Ingresos" fill="#059669" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Retiros" fill="#e11d48" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -173,7 +173,7 @@ export default function Dashboard() {
                     </td>
                     <td className="py-2.5 pr-4">
                       <Etiqueta tono={m.tipo === 'ENTRADA' ? 'entrada' : 'salida'}>
-                        {m.tipo === 'ENTRADA' ? 'Entrada' : 'Salida'}
+                        {m.tipo === 'ENTRADA' ? 'Ingreso' : 'Retiro'}
                       </Etiqueta>
                     </td>
                     <td className="py-2.5 pr-4 text-right tabular-nums">
