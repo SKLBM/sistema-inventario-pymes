@@ -40,6 +40,27 @@ async function registrar({
 }
 
 /**
+ * Resume los campos que cambiaron entre dos versiones de un registro, p. ej.
+ * "stock mínimo 5 → 10; unidad de compra 1 → 6", para que la bitácora muestre
+ * qué se editó y no solo que hubo una edición.
+ *
+ * @param {object} antes
+ * @param {object} despues
+ * @param {Array<[string, string, string?]>} campos  [campo que se compara, etiqueta,
+ *   campo que se muestra]; el tercero sirve para comparar por id y mostrar el nombre.
+ */
+function describirCambios(antes, despues, campos) {
+  const mostrar = (valor) => (valor === null || valor === undefined ? '—' : valor);
+  const cambios = campos
+    .filter(([campo]) => String(antes[campo]) !== String(despues[campo]))
+    .map(
+      ([campo, etiqueta, mostrado = campo]) =>
+        `${etiqueta} ${mostrar(antes[mostrado])} → ${mostrar(despues[mostrado])}`
+    );
+  return cambios.length > 0 ? cambios.join('; ') : 'sin cambios';
+}
+
+/**
  * Cuenta los intentos fallidos de inicio de sesión de un correo dentro de una
  * ventana de tiempo. Sustenta el bloqueo temporal del punto de control PC1.
  */
@@ -73,4 +94,4 @@ async function listar({ limite = 100, evento = null } = {}) {
   return rows;
 }
 
-module.exports = { registrar, contarLoginsFallidos, listar };
+module.exports = { registrar, describirCambios, contarLoginsFallidos, listar };

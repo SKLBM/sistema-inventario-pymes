@@ -9,6 +9,8 @@
  */
 
 const { app, pool, request, reiniciarBaseDatos, tokenEncargado, stockDe } = require('./helpers');
+const { withTransaction } = require('../src/config/db');
+const movimientoService = require('../src/services/movimiento.service');
 
 let token;
 
@@ -183,5 +185,73 @@ describe('CP-MOV — Registro de movimientos de inventario', () => {
       usuario: 'Encargado de inventario',
       observacion: 'Producto dañado',
     });
+  });
+
+  test('CP-MOV-17: una salida sin motivo se registra como venta', async () => {
+    const res = await registrar({ idProducto: 1, tipo: 'SALIDA', cantidad: 2 });
+
+    const { rows } = await pool.query('SELECT motivo FROM movimiento WHERE id_movimiento = $1', [
+      res.body.datos.idMovimiento,
+    ]);
+    expect(res.status).toBe(201);
+    expect(res.body.datos.motivo).toBe('VENTA');
+    expect(rows[0].motivo).toBe('VENTA');
+  });
+
+  test('CP-MOV-18: una salida por vencimiento se registra con su motivo', async () => {
+    const res = await registrar({ idProducto: 9, tipo: 'SALIDA', cantidad: 3, motivo: 'VENCIMIENTO' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.datos.motivo).toBe('VENCIMIENTO');
+    expect(await stockDe(9)).toBe(45);
+  });
+
+  test('CP-MOV-19 (PC3): un motivo que no corresponde al tipo es rechazado', async () => {
+    const entradaPorVenta = await registrar({ idProducto: 1, tipo: 'ENTRADA', cantidad: 5, motivo: 'VENTA' });
+    const salidaPorCompra = await registrar({ idProducto: 1, tipo: 'SALIDA', cantidad: 5, motivo: 'COMPRA' });
+
+    [entradaPorVenta, salidaPorCompra].forEach((res) => {
+      expect(res.status).toBe(422);
+      expect(res.body.error.detalles[0].campo).toBe('motivo');
+    });
+    expect(await stockDe(1)).toBe(24);
+  });
+
+  test('CP-MOV-20 (PC6): con un cliente existente, el movimiento sigue a la transacción externa', async () => {
+    const { rows } = await pool.query("SELECT id_usuario FROM usuario WHERE email = 'encargado@comercio.cl'");
+    const entrada = { idProducto: 1, tipo: 'ENTRADA', cantidad: 5, motivo: 'COMPRA', idUsuario: rows[0].id_usuario };
+
+    // Si la transacción externa falla después del registro, no queda nada.
+    await expect(
+      withTransaction(async (client) => {
+        await movimientoService.registrar(entrada, client);
+        throw new Error('falla posterior al registro');
+      })
+    ).rejects.toThrow('falla posterior al registro');
+    expect(await stockDe(1)).toBe(24);
+
+    // Si se confirma, el movimiento y el stock quedan juntos.
+    await withTransaction((client) => movimientoService.registrar(entrada, client));
+    const movimientos = await pool.query('SELECT COUNT(*)::int AS total FROM movimiento WHERE id_producto = 1');
+    expect(await stockDe(1)).toBe(29);
+    expect(movimientos.rows[0].total).toBe(1);
+  });
+
+  test('CP-MOV-21: la base rechaza salidas sin motivo o asociadas a un pedido aunque se salte la API', async () => {
+    const sinMotivo = pool.query(
+      `INSERT INTO movimiento (id_producto, id_usuario, tipo, motivo, cantidad, stock_resultante)
+       VALUES (1, 1, 'SALIDA', NULL, 1, 23)`
+    );
+    await expect(sinMotivo).rejects.toMatchObject({ constraint: 'chk_movimiento_motivo' });
+
+    const pedido = await pool.query(
+      'INSERT INTO pedido_compra (id_proveedor, id_usuario) VALUES (1, 1) RETURNING id_pedido'
+    );
+    const salidaConPedido = pool.query(
+      `INSERT INTO movimiento (id_producto, id_usuario, id_pedido, tipo, motivo, cantidad, stock_resultante)
+       VALUES (1, 1, $1, 'SALIDA', 'VENTA', 1, 23)`,
+      [pedido.rows[0].id_pedido]
+    );
+    await expect(salidaConPedido).rejects.toMatchObject({ constraint: 'chk_movimiento_pedido' });
   });
 });

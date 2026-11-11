@@ -23,6 +23,9 @@ const AppError = require('../utils/AppError');
  *   PC5 - tras actualizar el stock se evalúa el umbral mínimo y, de cruzarse,
  *         se genera la alerta de reposición correspondiente.
  *
+ * Toda salida lleva motivo: si no se indica, se registra como venta, que es la
+ * única salida que la sugerencia de compra cuenta como demanda.
+ *
  * @param {object} datos
  * @param {number} datos.idProducto
  * @param {'ENTRADA'|'SALIDA'} datos.tipo
@@ -31,19 +34,33 @@ const AppError = require('../utils/AppError');
  * @param {number|null} datos.idProveedor
  * @param {string|null} datos.motivo
  * @param {string|null} datos.observacion
+ * @param {number|null} datos.idPedido  Pedido de compra cuya recepción genera la entrada
+ * @param {import('pg').PoolClient|null} [clienteExistente]  Cliente de una
+ *   transacción ya abierta. Sin él, el registro abre y confirma su propia
+ *   transacción, como siempre. Con él, el movimiento queda dentro de la
+ *   transacción de quien llama, que decide el COMMIT o el ROLLBACK (lo usa la
+ *   recepción de pedidos, que registra varias entradas como una sola operación).
  */
-async function registrar({
-  idProducto,
-  tipo,
-  cantidad,
-  idUsuario,
-  idProveedor = null,
-  motivo = null,
-  observacion = null,
-}) {
+async function registrar(
+  {
+    idProducto,
+    tipo,
+    cantidad,
+    idUsuario,
+    idProveedor = null,
+    motivo = null,
+    observacion = null,
+    idPedido = null,
+  },
+  clienteExistente = null
+) {
   // PC6 - integridad transaccional: el movimiento, la actualización del stock y
   // la alerta se confirman juntos o se revierten por completo.
-  return withTransaction(async (client) => {
+  const enTransaccion = clienteExistente
+    ? (operacion) => operacion(clienteExistente)
+    : withTransaction;
+
+  return enTransaccion(async (client) => {
     // El bloqueo de fila evita que dos movimientos simultáneos sobre el mismo
     // producto lean el mismo stock y produzcan un resultado inconsistente.
     const { rows: productos } = await client.query(
@@ -84,17 +101,21 @@ async function registrar({
       stockResultante,
     ]);
 
+    const motivoRegistrado = tipo === 'SALIDA' ? (motivo ?? 'VENTA') : motivo;
+
     const { rows: movimientos } = await client.query(
       `INSERT INTO movimiento
-         (id_producto, id_usuario, id_proveedor, tipo, motivo, cantidad, stock_resultante, observacion)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         (id_producto, id_usuario, id_proveedor, id_pedido, tipo, motivo, cantidad,
+          stock_resultante, observacion)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING id_movimiento, fecha`,
       [
         idProducto,
         idUsuario,
         tipo === 'ENTRADA' ? idProveedor : null,
+        tipo === 'ENTRADA' ? idPedido : null,
         tipo,
-        motivo,
+        motivoRegistrado,
         cantidad,
         stockResultante,
         observacion,
@@ -114,6 +135,7 @@ async function registrar({
       fecha: movimiento.fecha,
       producto: { id: producto.id_producto, sku: producto.sku, nombre: producto.nombre },
       tipo,
+      motivo: motivoRegistrado,
       cantidad,
       stockAnterior: producto.stock_actual,
       stockResultante,
@@ -188,7 +210,7 @@ async function listar({
 } = {}) {
   const { rows } = await query(
     `SELECT m.id_movimiento, m.tipo, m.motivo, m.cantidad, m.stock_resultante,
-            m.observacion, m.fecha,
+            m.observacion, m.fecha, m.id_pedido,
             p.id_producto, p.sku, p.nombre AS producto,
             u.nombre AS usuario,
             pr.nombre AS proveedor

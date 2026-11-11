@@ -171,6 +171,73 @@ describe('CP-CAT — Categorías y proveedores', () => {
     expect(creacion.status).toBe(201);
     expect(listado.body.datos).toHaveLength(4);
   });
+
+  test('CP-CAT-05: los proveedores se listan con su frecuencia de pedido y días de entrega', async () => {
+    const res = await conEncargado('get', '/api/proveedores');
+    const porNombre = Object.fromEntries(res.body.datos.map((p) => [p.nombre, p]));
+
+    expect(res.status).toBe(200);
+    expect(porNombre['Distribuidora Santiago Ltda.']).toMatchObject({
+      frecuencia_pedido_dias: 7,
+      dias_entrega: 2,
+    });
+    expect(porNombre['Comercial El Maestro SpA']).toMatchObject({
+      frecuencia_pedido_dias: 14,
+      dias_entrega: 3,
+    });
+  });
+
+  test('CP-CAT-06: un proveedor creado sin R ni L pide cada 7 días y entrega en 1', async () => {
+    const res = await conEncargado('post', '/api/proveedores').send({ nombre: 'Distribuidora Sur' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.datos).toMatchObject({ frecuencia_pedido_dias: 7, dias_entrega: 1 });
+  });
+
+  test('CP-CAT-07: la edición de R y L se guarda y queda en la bitácora', async () => {
+    // L = 0 es válido: corresponde a comprar en un mayorista. El contacto admite
+    // NULL, así que enviarlo en null lo deja vacío.
+    const res = await conEncargado('put', '/api/proveedores/1').send({
+      frecuenciaPedidoDias: 10,
+      diasEntrega: 0,
+      contacto: null,
+    });
+
+    const { rows } = await pool.query(
+      `SELECT detalle FROM auditoria
+        WHERE evento = 'PROVEEDOR_MODIFICACION' AND resultado = 'EXITOSO'
+        ORDER BY id_auditoria DESC LIMIT 1`
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body.datos).toMatchObject({
+      frecuencia_pedido_dias: 10,
+      dias_entrega: 0,
+      contacto: null,
+      telefono: '+56 2 2345 6789',
+    });
+    expect(rows[0].detalle).toBe(
+      'Distribuidora Santiago Ltda.: contacto Carolina Rojas → —; ' +
+        'frecuencia de pedido (días) 7 → 10; días de entrega 2 → 0'
+    );
+  });
+
+  test('CP-CAT-08 (PC3): una frecuencia menor a 1 día o días de entrega negativos son rechazados', async () => {
+    const res = await conEncargado('put', '/api/proveedores/2').send({
+      frecuenciaPedidoDias: 0,
+      diasEntrega: -1,
+    });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error.detalles.map((d) => d.campo)).toEqual(['frecuenciaPedidoDias', 'diasEntrega']);
+  });
+
+  test('CP-CAT-09: la edición de un proveedor inexistente devuelve 404', async () => {
+    const res = await conEncargado('put', '/api/proveedores/999').send({ diasEntrega: 2 });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.codigo).toBe('PROVEEDOR_NO_ENCONTRADO');
+  });
 });
 
 describe('CP-USU — Gestión de usuarios', () => {
