@@ -256,8 +256,10 @@ export default function PedidosCompra() {
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                 <p className="text-sm text-slate-600">
-                  {entero(pedido.total_pedido)} unidades pedidas
-                  {pedido.total_recibido !== null && ` · ${entero(pedido.total_recibido)} recibidas`}
+                  {entero(pedido.total_pedido)}{' '}
+                  {pedido.total_pedido === 1 ? 'unidad pedida' : 'unidades pedidas'}
+                  {pedido.total_recibido !== null &&
+                    ` · ${entero(pedido.total_recibido)} ${pedido.total_recibido === 1 ? 'recibida' : 'recibidas'}`}
                 </p>
 
                 {pendiente && puedeOperar && recibiendo && (
