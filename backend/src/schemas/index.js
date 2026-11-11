@@ -205,6 +205,63 @@ const filtroSugerencias = z.object({
     .default(reposicion.nivelServicio),
 });
 
+// Pedidos de compra. Las líneas identifican el producto y no pueden repetirlo.
+const idProductoLinea = z.coerce.number().int().positive('Debe indicar un producto válido.');
+const sinProductosRepetidos = (lineas) =>
+  new Set(lineas.map((linea) => linea.idProducto)).size === lineas.length;
+
+const crearPedido = z.object({
+  idProveedor: z.coerce.number().int().positive('Debe indicar un proveedor válido.'),
+  observacion: z.string().trim().max(500).nullable().optional(),
+  detalles: z
+    .array(
+      z.object({
+        idProducto: idProductoLinea,
+        cantidadPedida: z.coerce
+          .number()
+          .int('La cantidad pedida debe ser un número entero.')
+          .positive('La cantidad pedida debe ser mayor que cero.')
+          .max(100000, 'La cantidad pedida no puede superar las 100.000 unidades.'),
+        // Lo que propuso el sistema (null si no había sugerencia), para medir
+        // cuánto la corrige el usuario.
+        cantidadSugerida: z.coerce.number().int().min(0).nullable().optional(),
+      })
+    )
+    .min(1, 'El pedido debe tener al menos un producto.')
+    .max(500, 'El pedido no puede tener más de 500 productos.')
+    .refine(sinProductosRepetidos, { message: 'Un producto no puede repetirse en el pedido.' }),
+});
+
+const recibirPedido = z.object({
+  detalles: z
+    .array(
+      z.object({
+        idProducto: idProductoLinea,
+        cantidadRecibida: z.coerce
+          .number()
+          .int('La cantidad recibida debe ser un número entero.')
+          .min(0, 'La cantidad recibida no puede ser negativa.')
+          .max(100000, 'La cantidad recibida no puede superar las 100.000 unidades.'),
+      })
+    )
+    .min(1, 'Debe indicar las cantidades recibidas.')
+    .refine(sinProductosRepetidos, { message: 'Un producto no puede repetirse en la recepción.' }),
+});
+
+// El estado se acepta en mayúsculas o minúsculas (?estado=pendiente).
+const filtroPedidos = z.object({
+  estado: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .pipe(
+      z.enum(['PENDIENTE', 'RECIBIDO', 'CANCELADO', 'TODOS'], {
+        message: 'El estado debe ser PENDIENTE, RECIBIDO, CANCELADO o TODOS.',
+      })
+    )
+    .default('PENDIENTE'),
+});
+
 module.exports = {
   idParam,
   login,
@@ -220,4 +277,7 @@ module.exports = {
   crearProveedor,
   actualizarProveedor,
   filtroSugerencias,
+  crearPedido,
+  recibirPedido,
+  filtroPedidos,
 };
