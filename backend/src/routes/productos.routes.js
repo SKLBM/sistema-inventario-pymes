@@ -55,14 +55,14 @@ router.post(
   })
 );
 
-// PUT /api/productos/:id — edición del catálogo
+// PUT /api/productos/:id — edición del catálogo (también aplica el mínimo sugerido)
 router.put(
   '/:id',
   autorizar('ADMINISTRADOR', 'ENCARGADO'),
   validar(esquemas.idParam, 'params'),
   validar(esquemas.actualizarProducto),
   asyncHandler(async (req, res) => {
-    const producto = await productoService.actualizar(req.params.id, req.body);
+    const producto = await productoService.actualizar(req.params.id, req.body, req.usuario);
     res.json({ ok: true, datos: producto });
   })
 );

@@ -45,4 +45,20 @@ proveedores.post(
   })
 );
 
+// PUT /api/proveedores/:id — edición de datos y parámetros de reposición (R y L)
+proveedores.put(
+  '/:id',
+  autorizar('ADMINISTRADOR', 'ENCARGADO'),
+  validar(esquemas.idParam, 'params'),
+  validar(esquemas.actualizarProveedor),
+  asyncHandler(async (req, res) => {
+    const proveedor = await catalogoService.actualizarProveedor(
+      req.params.id,
+      req.body,
+      req.usuario
+    );
+    res.json({ ok: true, datos: proveedor });
+  })
+);
+
 module.exports = { categorias, proveedores };

@@ -158,3 +158,18 @@ export const clp = (valor) =>
 /** Fecha y hora en formato local chileno. */
 export const fechaHora = (valor) =>
   new Date(valor).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' });
+
+/** Número con decimales fijos y coma decimal (3,0); "—" si no hay valor. */
+export const decimal = (valor, digitos = 1) =>
+  valor === null || valor === undefined
+    ? '—'
+    : new Intl.NumberFormat('es-CL', {
+        minimumFractionDigits: digitos,
+        maximumFractionDigits: digitos,
+      }).format(valor);
+
+/** Número entero con separador de miles chileno; "—" si no hay valor. */
+export const entero = (valor) =>
+  valor === null || valor === undefined
+    ? '—'
+    : new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 }).format(valor);

@@ -6,9 +6,12 @@ import { api } from '../api/client.js';
 const enlaces = [
   { a: '/', etiqueta: 'Dashboard', exacto: true },
   { a: '/productos', etiqueta: 'Catálogo de productos' },
-  { a: '/entrada', etiqueta: 'Registrar entrada' },
-  { a: '/salida', etiqueta: 'Registrar salida' },
+  { a: '/proveedores', etiqueta: 'Proveedores' },
+  { a: '/entrada', etiqueta: 'Ingresar mercadería' },
+  { a: '/salida', etiqueta: 'Retirar mercadería' },
   { a: '/alertas', etiqueta: 'Alertas', insignia: 'alertas' },
+  { a: '/sugerencia-compra', etiqueta: 'Sugerencia de compra' },
+  { a: '/pedidos-en-camino', etiqueta: 'Pedidos en camino' },
   { a: '/reportes', etiqueta: 'Reportes' },
   { a: '/usuarios', etiqueta: 'Usuarios', soloAdmin: true },
 ];

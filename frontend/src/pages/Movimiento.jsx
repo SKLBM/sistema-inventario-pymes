@@ -14,7 +14,7 @@ import {
 } from '../components/ui.jsx';
 
 /**
- * Vistas Registro de Entrada y Registro de Salida
+ * Vistas Ingresar Mercadería y Retirar Mercadería
  * (sección 5.5 y wireframe de la Figura 3 del portafolio).
  *
  * El formulario prioriza la rapidez de captura y el panel lateral muestra las
@@ -99,7 +99,7 @@ export default function Movimiento({ tipo }) {
       });
 
       setMensaje({
-        texto: `${esEntrada ? 'Entrada' : 'Salida'} registrada: ${datos.producto.nombre}. Stock actualizado de ${datos.stockAnterior} a ${datos.stockResultante} unidades.`,
+        texto: `${esEntrada ? 'Ingreso' : 'Retiro'} registrado: ${datos.producto.nombre}. Stock actualizado de ${datos.stockAnterior} a ${datos.stockResultante} unidades.`,
         alerta: datos.alertaGenerada
           ? `El producto quedó en ${datos.stockResultante} unidades, en o bajo su mínimo de ${datos.alerta.stockMinimo}. Se generó una alerta de reposición.`
           : null,
@@ -131,12 +131,12 @@ export default function Movimiento({ tipo }) {
     <div className="space-y-6">
       <header>
         <h1 className="text-xl font-semibold text-slate-900">
-          {esEntrada ? 'Registrar entrada de mercadería' : 'Registrar salida de inventario'}
+          {esEntrada ? 'Ingresar mercadería al inventario' : 'Retirar mercadería del inventario'}
         </h1>
         <p className="text-sm text-slate-500">
           {esEntrada
             ? 'Recepción de productos desde un proveedor.'
-            : 'Venta, merma o devolución de productos.'}
+            : 'Venta, merma, vencimiento o devolución de productos. Solo las ventas cuentan para la sugerencia de compra.'}
         </p>
       </header>
 
@@ -216,6 +216,7 @@ export default function Movimiento({ tipo }) {
                     <>
                       <option value="VENTA">Venta</option>
                       <option value="MERMA">Merma o producto dañado</option>
+                      <option value="VENCIMIENTO">Vencimiento</option>
                       <option value="DEVOLUCION">Devolución a proveedor</option>
                       <option value="AJUSTE">Ajuste de inventario</option>
                     </>
@@ -252,7 +253,7 @@ export default function Movimiento({ tipo }) {
 
             <div className="flex gap-3 pt-2">
               <Boton tipo="submit" variante={esEntrada ? 'exito' : 'primario'} disabled={enviando}>
-                {enviando ? 'Registrando...' : `Registrar ${esEntrada ? 'entrada' : 'salida'}`}
+                {enviando ? 'Registrando...' : `Registrar ${esEntrada ? 'ingreso' : 'retiro'}`}
               </Boton>
               <Boton
                 variante="secundario"
@@ -273,7 +274,7 @@ export default function Movimiento({ tipo }) {
         </Tarjeta>
 
         <Tarjeta
-          titulo={`Últimas ${esEntrada ? 'entradas' : 'salidas'} registradas`}
+          titulo={`Últimos ${esEntrada ? 'ingresos' : 'retiros'} registrados`}
           className="lg:col-span-2"
         >
           {recientes.length === 0 ? (

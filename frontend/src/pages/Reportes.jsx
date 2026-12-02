@@ -165,9 +165,9 @@ export default function Reportes() {
               value={filtros.tipo}
               onChange={(e) => setFiltros((f) => ({ ...f, tipo: e.target.value }))}
             >
-              <option value="">Entradas y salidas</option>
-              <option value="ENTRADA">Solo entradas</option>
-              <option value="SALIDA">Solo salidas</option>
+              <option value="">Ingresos y retiros</option>
+              <option value="ENTRADA">Solo ingresos</option>
+              <option value="SALIDA">Solo retiros</option>
             </Seleccion>
           </Campo>
           <div className="flex gap-2">
@@ -228,7 +228,7 @@ export default function Reportes() {
                     </td>
                     <td className="py-2.5 pr-4">
                       <Etiqueta tono={m.tipo === 'ENTRADA' ? 'entrada' : 'salida'}>
-                        {m.tipo === 'ENTRADA' ? 'Entrada' : 'Salida'}
+                        {m.tipo === 'ENTRADA' ? 'Ingreso' : 'Retiro'}
                       </Etiqueta>
                     </td>
                     <td className="py-2.5 pr-4 text-slate-500">{m.motivo || '—'}</td>

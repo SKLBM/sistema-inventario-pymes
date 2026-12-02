@@ -142,4 +142,135 @@ describe('CP-PROD — Módulo de catálogo de productos', () => {
     expect(res.body.datos).toHaveProperty('productos_criticos');
     expect(res.body.datos).toHaveProperty('alertas_activas');
   });
+
+  test('CP-PROD-12: editar solo el mínimo conserva el precio de costo y los demás datos', async () => {
+    // Producto 4: Ampolleta LED, costo 1290 y mínimo 20.
+    const antes = await request(app).get('/api/productos/4').set('Authorization', `Bearer ${encargado}`);
+
+    const res = await request(app)
+      .put('/api/productos/4')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ stockMinimo: 25 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.datos.stock_minimo).toBe(25);
+    expect(res.body.datos.precio_costo).toBe(antes.body.datos.precio_costo);
+    expect(res.body.datos.nombre).toBe(antes.body.datos.nombre);
+    expect(res.body.datos.id_categoria).toBe(antes.body.datos.id_categoria);
+  });
+
+  test('CP-PROD-13: enviar la categoría en null deja el producto sin categoría', async () => {
+    const res = await request(app)
+      .put('/api/productos/5')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ idCategoria: null });
+
+    expect(res.status).toBe(200);
+    expect(res.body.datos.id_categoria).toBeNull();
+    expect(res.body.datos.categoria).toBeNull();
+  });
+
+  test('CP-PROD-14: el alta guarda el proveedor habitual, la unidad de compra y la vida útil', async () => {
+    const res = await request(app)
+      .post('/api/productos')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({
+        sku: 'TEST-200',
+        nombre: 'Yogur natural 1 kg',
+        idCategoria: 5,
+        idProveedor: 1,
+        precioCosto: 1800,
+        unidadCompra: 6,
+        vidaUtilDias: 15,
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.datos).toMatchObject({
+      id_proveedor: 1,
+      proveedor: 'Distribuidora Santiago Ltda.',
+      unidad_compra: 6,
+      vida_util_dias: 15,
+    });
+  });
+
+  test('CP-PROD-15: sin datos de compra, el producto se compra por unidad y no es perecible', async () => {
+    const res = await request(app)
+      .post('/api/productos')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ sku: 'TEST-201', nombre: 'Producto sin datos de compra' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.datos).toMatchObject({ id_proveedor: null, unidad_compra: 1, vida_util_dias: null });
+  });
+
+  test('CP-PROD-16 (PC3): una unidad de compra o una vida útil no positivas son rechazadas', async () => {
+    const unidad = await request(app)
+      .post('/api/productos')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ sku: 'TEST-202', nombre: 'Pack inválido', unidadCompra: 0 });
+    const vidaUtil = await request(app)
+      .put('/api/productos/1')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ vidaUtilDias: -3 });
+
+    expect(unidad.status).toBe(422);
+    expect(unidad.body.error.detalles[0].campo).toBe('unidadCompra');
+    expect(vidaUtil.status).toBe(422);
+    expect(vidaUtil.body.error.detalles[0].campo).toBe('vidaUtilDias');
+  });
+
+  test('CP-PROD-17: un proveedor habitual inexistente es rechazado con 404', async () => {
+    const alta = await request(app)
+      .post('/api/productos')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ sku: 'TEST-203', nombre: 'Producto huérfano', idProveedor: 999 });
+    const edicion = await request(app)
+      .put('/api/productos/1')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ idProveedor: 999 });
+
+    [alta, edicion].forEach((res) => {
+      expect(res.status).toBe(404);
+      expect(res.body.error.codigo).toBe('PROVEEDOR_NO_ENCONTRADO');
+    });
+  });
+
+  test('CP-PROD-18: la edición quita el proveedor y la vida útil con null y conserva el pack', async () => {
+    const alta = await request(app)
+      .post('/api/productos')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ sku: 'TEST-204', nombre: 'Leche entera 1 L', idProveedor: 1, unidadCompra: 12, vidaUtilDias: 10 });
+
+    const res = await request(app)
+      .put(`/api/productos/${alta.body.datos.id_producto}`)
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ idProveedor: null, vidaUtilDias: null });
+
+    expect(res.status).toBe(200);
+    expect(res.body.datos).toMatchObject({ id_proveedor: null, vida_util_dias: null, unidad_compra: 12 });
+  });
+
+  test('CP-PROD-19: la edición queda en la bitácora con el detalle del cambio', async () => {
+    // Producto 7: Cloro gel, mínimo 12. Es la misma operación que "Aplicar" el mínimo sugerido.
+    const res = await request(app)
+      .put('/api/productos/7')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ stockMinimo: 15 });
+
+    const { rows } = await pool.query(
+      `SELECT a.detalle, a.resultado, u.email
+         FROM auditoria a
+         LEFT JOIN usuario u ON u.id_usuario = a.id_usuario
+        WHERE a.evento = 'PRODUCTO_MODIFICACION'
+        ORDER BY a.id_auditoria DESC
+        LIMIT 1`
+    );
+
+    expect(res.status).toBe(200);
+    expect(rows[0]).toEqual({
+      detalle: 'ASE-001: stock mínimo 12 → 15',
+      resultado: 'EXITOSO',
+      email: 'encargado@comercio.cl',
+    });
+  });
 });

@@ -126,7 +126,7 @@ export default function Alertas() {
                         to="/entrada"
                         className="text-xs font-medium text-blue-600 hover:text-blue-800"
                       >
-                        Registrar entrada
+                        Ingresar mercadería
                       </Link>
                       {a.estado === 'ACTIVA' && (
                         <button
