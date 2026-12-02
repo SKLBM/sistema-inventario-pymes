@@ -49,11 +49,15 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
       estado: 'PEDIR',
       avisos: [],
     });
-    expect(r.explicacion).toBe(
-      'Vendes 3,0 al día (28 días con stock). Pides cada 7 días y el proveedor demora 2, así ' +
-        'que el pedido debe cubrir 9 días: 27 unidades más 7,4 de seguridad, redondeado a 35. ' +
-        'Tienes 12 y 0 en camino, faltan 23: se sugieren 24 (4 packs de 6).'
-    );
+    // Una idea por línea.
+    expect(r.explicacion.split('\n')).toEqual([
+      'En los últimos 28 días vendiste en promedio 3,0 unidades al día.',
+      'Le pides a este proveedor cada 7 días y demora 2 días en entregar, así que necesitas ' +
+        'mercadería para 9 días.',
+      'En esos 9 días esperas vender 27 unidades; sumando 7,4 de reserva por si vendes más de ' +
+        'lo normal, necesitas 35 (redondeado hacia arriba).',
+      'Tienes 12 en stock, así que te faltan 23 para llegar a 35: se sugiere pedir 24 (4 packs de 6).',
+    ]);
   });
 
   test('CP-CALC-02: si la posición cubre el nivel objetivo no se pide nada', () => {
@@ -62,7 +66,9 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
 
     expect(justo).toMatchObject({ cantidadBruta: 0, cantidadSugerida: 0, estado: 'SUFICIENTE' });
     expect(sobra).toMatchObject({ cantidadBruta: -15, cantidadSugerida: 0, estado: 'SUFICIENTE' });
-    expect(sobra.explicacion).toMatch(/Tienes 50 y 0 en camino, que alcanzan: no hace falta pedir\.$/);
+    expect(sobra.explicacion).toMatch(
+      /\nTienes 50 en stock, suficiente para cubrir las 35 que necesitas, así que no hace falta pedir\.$/
+    );
   });
 
   test('CP-CALC-03: la cantidad se redondea hacia arriba al múltiplo del pack', () => {
@@ -71,7 +77,7 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
     expect(conPack(1).cantidadSugerida).toBe(23);
     expect(conPack(10)).toMatchObject({ cantidadSugerida: 30, packs: 3 });
     expect(conPack(23)).toMatchObject({ cantidadSugerida: 23, packs: 1 });
-    expect(conPack(1).explicacion).toMatch(/faltan 23: se sugieren 23\.$/);
+    expect(conPack(1).explicacion).toMatch(/te faltan 23 para llegar a 35: se sugiere pedir 23\.$/);
   });
 
   test('CP-CALC-04: en un perecible el nivel objetivo no pasa de lo que se vende antes de vencer', () => {
@@ -86,9 +92,14 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
       cantidadSugerida: 6,
       avisos: ['LIMITADO_POR_VENCIMIENTO'],
     });
-    expect(r.explicacion).toContain('redondeado a 35, pero como dura 5 días se limita a 15.');
+    expect(r.explicacion).toContain(
+      'necesitas 35 (redondeado hacia arriba). Como el producto dura 5 días, se limita a 15, que ' +
+        'es lo que alcanzas a vender antes de que venza.\n'
+    );
     // El pack de 6 deja 12 + 6 = 18, tres sobre el tope (acordado en la fase 0).
-    expect(r.explicacion).toContain('Redondear al pack deja 3 unidades sobre el tope por vencimiento.');
+    expect(r.explicacion).toMatch(
+      /te faltan 3 para llegar a 15: se sugiere pedir 6 \(1 pack de 6\)\. Al pedir packs completos quedarías con 3 unidades más de lo que alcanzas a vender antes de que venza\.$/
+    );
 
     // Si dura lo suficiente, el tope no se aplica.
     const duradero = calcularSugerencia({ ...REFERENCIA, vidaUtilDias: 30 });
@@ -108,6 +119,10 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
       ...REFERENCIA,
       demanda: conDemanda({ diasValidos: 14, diasConVenta: 14 }),
     });
+    const conAgotados = calcularSugerencia({
+      ...REFERENCIA,
+      demanda: conDemanda({ diasValidos: 9, diasExcluidos: 19, diasConVenta: 9, ventaDiaria: 2.7 }),
+    });
 
     expect(r).toMatchObject({
       estado: 'SIN_HISTORIAL',
@@ -117,11 +132,18 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
       minimoSugerido: null,
     });
     expect(r.explicacion).toBe(
-      'Solo hay 13 días con stock en la ventana y se necesitan 14 para estimar la venta: ' +
-        'decide la cantidad a mano. En esos días vendiste 3,0 al día.'
+      'Solo hay 13 días con stock para calcular la venta promedio y se necesitan al menos 14: ' +
+        'decide la cantidad a mano.\n' +
+        'Como referencia, en esos 13 días vendiste en promedio 3,0 unidades al día.'
     );
     expect(sinDias.explicacion).toBe(
-      'Todavía no hay días con stock en la ventana: decide la cantidad a mano.'
+      'Todavía no tiene ventas registradas para calcular: decide la cantidad a mano.'
+    );
+    expect(conAgotados.explicacion).toBe(
+      'Solo hay 9 días con stock para calcular la venta promedio y se necesitan al menos 14: ' +
+        'decide la cantidad a mano.\n' +
+        'No se contaron 19 días en que estuvo agotado.\n' +
+        'Como referencia, en esos 9 días vendiste en promedio 2,7 unidades al día.'
     );
     expect(conCatorce.estado).toBe('PEDIR');
   });
@@ -139,8 +161,15 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
       minimoSugerido: 0,
       avisos: [],
     });
-    expect(r.explicacion).toBe(
-      'No registra ventas en los 28 días con stock de la ventana, así que no se sugiere comprar.'
+    expect(r.explicacion).toBe('No se vendió nada en los últimos 28 días, así que no se sugiere pedir.');
+
+    // Con días agotados se aclara en cuántos tuvo stock.
+    const conAgotados = calcularSugerencia({
+      ...REFERENCIA,
+      demanda: conDemanda({ diasValidos: 22, diasExcluidos: 6, diasConVenta: 0, ventaDiaria: 0, desviacion: 0 }),
+    });
+    expect(conAgotados.explicacion).toBe(
+      'No se vendió nada en los 22 días que tuvo stock de los últimos 28, así que no se sugiere pedir.'
     );
   });
 
@@ -155,9 +184,18 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
       avisos: ['VENTA_ESPORADICA'],
     });
     expect(esporadica.explicacion).toMatch(
-      /Ojo: vendió solo 13 de 28 días, así que la sugerencia es menos confiable\.$/
+      /\nAtención: solo hubo ventas en 13 de los 28 días, así que esta sugerencia es menos confiable\.$/
     );
     expect(enElLimite.avisos).toEqual([]);
+
+    // Si hubo días agotados, se aclara que se cuentan solo los días con stock.
+    const conAgotados = calcularSugerencia({
+      ...REFERENCIA,
+      demanda: conDemanda({ diasValidos: 22, diasExcluidos: 6, diasConVenta: 4 }),
+    });
+    expect(conAgotados.explicacion).toMatch(
+      /\nAtención: solo hubo ventas en 4 de los 22 días con stock, así que esta sugerencia es menos confiable\.$/
+    );
   });
 
   test('CP-CALC-08: se excluyen los días sin stock en todo el día, no los de quiebre parcial', () => {
@@ -205,8 +243,8 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
     const todo = calcularSugerencia({ ...REFERENCIA, enCamino: 23 });
 
     expect(parte).toMatchObject({ posicion: 24, cantidadBruta: 11, cantidadSugerida: 12 });
-    expect(parte.explicacion).toContain(
-      'Tienes 12 y 12 en camino, faltan 11: se sugieren 12 (2 packs de 6).'
+    expect(parte.explicacion).toMatch(
+      /\nTienes 12 en stock y 12 en camino, así que te faltan 11 para llegar a 35: se sugiere pedir 12 \(2 packs de 6\)\.$/
     );
     expect(todo).toMatchObject({ posicion: 35, cantidadSugerida: 0, estado: 'SUFICIENTE' });
   });
@@ -218,7 +256,14 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
     // S = ⌈21 + 1,645 × 1,5 × √7⌉ = ⌈27,53⌉ = 28.
     expect(r).toMatchObject({ minimoSugerido: 6, diasCobertura: 7, nivelObjetivo: 28 });
     expect(r.explicacion).toContain(
-      'Pides cada 7 días y el proveedor entrega el mismo día, así que el pedido debe cubrir 7 días'
+      '\nLe pides a este proveedor cada 7 días y entrega el mismo día, así que necesitas ' +
+        'mercadería para 7 días.\n'
+    );
+
+    const sinProveedor = calcularSugerencia({ ...REFERENCIA, diasEntrega: 0, sinProveedor: true });
+    expect(sinProveedor.explicacion).toContain(
+      '\nComo no tiene proveedor habitual, se asume que pides cada 7 días y que la entrega es el ' +
+        'mismo día, así que necesitas mercadería para 7 días.\n'
     );
   });
 
@@ -245,12 +290,15 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
       estado: 'SUFICIENTE',
       avisos: ['DIAS_EXCLUIDOS'],
     });
-    expect(r.explicacion).toBe(
-      'Vendes 2,0 al día (15 días con stock). Sin proveedor habitual se asume que pides cada 7 ' +
-        'días y que el proveedor demora 1, así que el pedido debe cubrir 8 días: 16 unidades, sin ' +
-        'stock de seguridad porque la venta no varía, redondeado a 16. Tienes 17 y 0 en camino, ' +
-        'que alcanzan: no hace falta pedir. Se dejaron fuera 2 días en que no hubo stock.'
-    );
+    expect(r.explicacion.split('\n')).toEqual([
+      'En los últimos 17 días vendiste en promedio 2,0 unidades al día, sin contar 2 días en que ' +
+        'estuvo agotado.',
+      'Como no tiene proveedor habitual, se asume que pides cada 7 días y que la entrega demora ' +
+        '1 día, así que necesitas mercadería para 8 días.',
+      'En esos 8 días esperas vender 16 unidades, así que necesitas 16; no se suma reserva porque ' +
+        'vendes lo mismo todos los días.',
+      'Tienes 17 en stock, suficiente para cubrir las 16 que necesitas, así que no hace falta pedir.',
+    ]);
   });
 
   test('CP-CALC-13: cada nivel de servicio usa su factor z y uno fuera de la tabla se rechaza', () => {
@@ -306,8 +354,9 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
       desviacion: null,
     });
     expect(unDia.explicacion).toBe(
-      'Solo hay 1 día con stock en la ventana y se necesitan 14 para estimar la venta: decide ' +
-        'la cantidad a mano. Ese día vendiste 2,0.'
+      'Solo hay 1 día con stock para calcular la venta promedio y se necesitan al menos 14: ' +
+        'decide la cantidad a mano.\n' +
+        'Como referencia, ese día vendiste 2 unidades.'
     );
     expect(sinStock).toMatchObject({
       estado: 'SIN_HISTORIAL',
@@ -318,8 +367,8 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
       avisos: ['DIAS_EXCLUIDOS'],
     });
     expect(sinStock.explicacion).toBe(
-      'Todavía no hay días con stock en la ventana: decide la cantidad a mano. Se dejaron fuera ' +
-        '2 días en que no hubo stock.'
+      'Estuvo agotado los últimos 2 días, así que no hay ventas para calcular: decide la cantidad ' +
+        'a mano.'
     );
   });
 
@@ -333,10 +382,25 @@ describe('CP-CALC — Cálculo de la sugerencia de compra', () => {
       unidadCompra: 1,
     });
 
-    expect(r.explicacion).toBe(
-      'Vendes 1,0 al día (28 días con stock). Pides todos los días y el proveedor entrega el ' +
-        'mismo día, así que el pedido debe cubrir 1 día: 1 unidad, sin stock de seguridad porque ' +
-        'la venta no varía, redondeado a 1. Tienes 0 y 0 en camino, falta 1: se sugiere 1.'
+    expect(r.explicacion.split('\n')).toEqual([
+      'En los últimos 28 días vendiste en promedio 1,0 unidades al día.',
+      'Le pides a este proveedor todos los días y entrega el mismo día, así que necesitas ' +
+        'mercadería para 1 día.',
+      'En ese día esperas vender 1 unidad, así que necesitas 1; no se suma reserva porque vendes ' +
+        'lo mismo todos los días.',
+      'Tienes 0 en stock, así que te falta 1 para llegar a 1: se sugiere pedir 1.',
+    ]);
+
+    const conUna = calcularSugerencia({
+      ...REFERENCIA,
+      demanda: conDemanda({ ventaDiaria: 1, desviacion: 0 }),
+      frecuenciaPedidoDias: 1,
+      diasEntrega: 0,
+      stockActual: 1,
+      unidadCompra: 1,
+    });
+    expect(conUna.explicacion).toMatch(
+      /\nTienes 1 en stock, suficiente para cubrir la unidad que necesitas, así que no hace falta pedir\.$/
     );
   });
 });

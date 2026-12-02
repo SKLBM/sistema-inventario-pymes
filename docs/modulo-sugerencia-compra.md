@@ -146,37 +146,54 @@ productos haya; el caso CP-SUG-12 lo verifica contando las consultas.
 
 ## 3. Explicación de cada producto
 
-Cada producto trae una explicación en español de Chile, con coma decimal. Ejemplos
-tomados de los datos de demostración:
+Cada producto trae una explicación para el administrador, en español de Chile y con
+coma decimal. Evita los términos técnicos (el stock de seguridad se llama «reserva» y
+el nivel objetivo es «lo que necesitas») y va una idea por línea, separadas por `\n`,
+en el orden en que se razona:
 
-> **Caso de referencia.** Vendes 3,0 al día (28 días con stock). Pides cada 7 días y el
-> proveedor demora 2, así que el pedido debe cubrir 9 días: 27 unidades más 7,4 de
-> seguridad, redondeado a 35. Tienes 12 y 0 en camino, faltan 23: se sugieren 24
-> (4 packs de 6).
+1. Cuánto se vende al día y en qué período, sin contar los días agotados.
+2. Cada cuánto se le pide al proveedor y cuánto demora, y por lo tanto para cuántos
+   días hay que tener mercadería (R + L).
+3. Cuánto se espera vender en esos días, la reserva y lo que se necesita en total;
+   en un perecible, el tope por vencimiento.
+4. Lo que hay en stock y en camino, lo que falta y lo que se sugiere pedir.
+5. Si la venta es esporádica, una línea que empieza con «Atención:».
 
-> **Perecible.** Vendes 10,6 al día (28 días con stock). Pides cada 7 días y el
-> proveedor demora 2, así que el pedido debe cubrir 9 días: 95,8 unidades más 7,4 de
-> seguridad, redondeado a 104, pero como dura 6 días se limita a 64. Tienes 43 y 0 en
-> camino, faltan 21: se sugieren 30 (3 packs de 10). Redondear al pack deja 9 unidades
-> sobre el tope por vencimiento.
+La interfaz la muestra con `white-space: pre-line` para respetar los saltos de línea.
+Ejemplos tomados de los datos de demostración:
 
-> **Quiebre de stock.** Vendes 4,8 al día (22 días con stock). Pides cada 14 días y el
-> proveedor demora 5, así que el pedido debe cubrir 19 días: 91,5 unidades más 7,2 de
-> seguridad, redondeado a 99. Tienes 29 y 0 en camino, faltan 70: se sugieren 70
-> (7 packs de 10). Se dejaron fuera 6 días en que no hubo stock.
+> **Caso de referencia.** \
+> En los últimos 28 días vendiste en promedio 3,0 unidades al día. \
+> Le pides a este proveedor cada 7 días y demora 2 días en entregar, así que necesitas mercadería para 9 días. \
+> En esos 9 días esperas vender 27 unidades; sumando 7,4 de reserva por si vendes más de lo normal, necesitas 35 (redondeado hacia arriba). \
+> Tienes 12 en stock, así que te faltan 23 para llegar a 35: se sugiere pedir 24 (4 packs de 6).
 
-> **Venta esporádica.** Vendes 0,3 al día (28 días con stock). Pides cada 14 días y el
-> proveedor demora 3, así que el pedido debe cubrir 17 días: 4,3 unidades más 4,0 de
-> seguridad, redondeado a 9. Tienes 9 y 0 en camino, que alcanzan: no hace falta pedir.
-> Ojo: vendió solo 5 de 28 días, así que la sugerencia es menos confiable.
+> **Perecible.** \
+> En los últimos 28 días vendiste en promedio 10,6 unidades al día. \
+> Le pides a este proveedor cada 7 días y demora 2 días en entregar, así que necesitas mercadería para 9 días. \
+> En esos 9 días esperas vender 95,8 unidades; sumando 7,4 de reserva por si vendes más de lo normal, necesitas 104 (redondeado hacia arriba). Como el producto dura 6 días, se limita a 64, que es lo que alcanzas a vender antes de que venza. \
+> Tienes 43 en stock, así que te faltan 21 para llegar a 64: se sugiere pedir 30 (3 packs de 10). Al pedir packs completos quedarías con 9 unidades más de lo que alcanzas a vender antes de que venza.
 
-> **En camino.** … Tienes 19 y 30 en camino, que alcanzan: no hace falta pedir.
+> **Quiebre de stock.** \
+> En los últimos 28 días vendiste en promedio 4,8 unidades al día, sin contar 6 días en que estuvo agotado. \
+> Le pides a este proveedor cada 14 días y demora 5 días en entregar, así que necesitas mercadería para 19 días. \
+> En esos 19 días esperas vender 91,5 unidades; sumando 7,2 de reserva por si vendes más de lo normal, necesitas 99 (redondeado hacia arriba). \
+> Tienes 29 en stock, así que te faltan 70 para llegar a 99: se sugiere pedir 70 (7 packs de 10).
 
-> **Sin rotación.** No registra ventas en los 28 días con stock de la ventana, así que
-> no se sugiere comprar.
+> **Venta esporádica.** \
+> En los últimos 28 días vendiste en promedio 0,3 unidades al día. \
+> Le pides a este proveedor cada 14 días y demora 3 días en entregar, así que necesitas mercadería para 17 días. \
+> En esos 17 días esperas vender 4,3 unidades; sumando 4,0 de reserva por si vendes más de lo normal, necesitas 9 (redondeado hacia arriba). \
+> Tienes 9 en stock, suficiente para cubrir las 9 que necesitas, así que no hace falta pedir. \
+> Atención: solo hubo ventas en 5 de los 28 días, así que esta sugerencia es menos confiable.
 
-> **Sin historial.** Solo hay 9 días con stock en la ventana y se necesitan 14 para
-> estimar la venta: decide la cantidad a mano. En esos días vendiste 2,7 al día.
+> **En camino** (caso de referencia con 23 en camino). … Tienes 12 en stock y 23 en camino, suficiente para cubrir las 35 que necesitas, así que no hace falta pedir.
+
+> **Sin rotación.** No se vendió nada en los últimos 28 días, así que no se sugiere pedir.
+
+> **Sin historial.** \
+> Solo hay 9 días con stock para calcular la venta promedio y se necesitan al menos 14: decide la cantidad a mano. \
+> Como referencia, en esos 9 días vendiste en promedio 2,7 unidades al día.
 
 ---
 

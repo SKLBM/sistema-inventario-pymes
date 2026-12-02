@@ -221,7 +221,7 @@ describe('CP-SUG — Sugerencias de compra', () => {
       productosSinPrecio: 1,
     });
     expect(productoEn(res, 'SUG-SINPROV').explicacion).toContain(
-      'Sin proveedor habitual se asume que pides cada 7 días y que el proveedor demora 1'
+      'Como no tiene proveedor habitual, se asume que pides cada 7 días y que la entrega demora 1 día'
     );
   });
 
@@ -260,9 +260,12 @@ describe('CP-SUG — Sugerencias de compra', () => {
       estado: 'PEDIR',
       avisos: [],
       explicacion:
-        'Vendes 3,0 al día (20 días con stock). Pides cada 7 días y el proveedor demora 2, así ' +
-        'que el pedido debe cubrir 9 días: 27 unidades más 5,1 de seguridad, redondeado a 33. ' +
-        'Tienes 18 y 0 en camino, faltan 15: se sugieren 18 (3 packs de 6).',
+        'En los últimos 20 días vendiste en promedio 3,0 unidades al día.\n' +
+        'Le pides a este proveedor cada 7 días y demora 2 días en entregar, así que necesitas ' +
+        'mercadería para 9 días.\n' +
+        'En esos 9 días esperas vender 27 unidades; sumando 5,1 de reserva por si vendes más de ' +
+        'lo normal, necesitas 33 (redondeado hacia arriba).\n' +
+        'Tienes 18 en stock, así que te faltan 15 para llegar a 33: se sugiere pedir 18 (3 packs de 6).',
     });
   });
 
@@ -315,7 +318,7 @@ describe('CP-SUG — Sugerencias de compra', () => {
       costoEstimado: null,
     });
     expect(sinHistorial.explicacion).toBe(
-      'Todavía no hay días con stock en la ventana: decide la cantidad a mano.'
+      'Todavía no tiene ventas registradas para calcular: decide la cantidad a mano.'
     );
     expect(productoEn(res, 'FER-003')).toBeUndefined();
   });
@@ -365,7 +368,9 @@ describe('CP-SUG — Sugerencias de compra', () => {
       cantidadSugerida: 6,
       packs: 1,
     });
-    expect(bebida.explicacion).toContain('Tienes 18 y 12 en camino, faltan 3: se sugieren 6 (1 pack de 6).');
+    expect(bebida.explicacion).toContain(
+      '\nTienes 18 en stock y 12 en camino, así que te faltan 3 para llegar a 33: se sugiere pedir 6 (1 pack de 6).'
+    );
   });
 
   test('CP-SUG-12: la sugerencia usa un número fijo de consultas, sin importar cuántos productos haya', async () => {

@@ -25,6 +25,8 @@ const hastaUnDecimal = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1
 const entero = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 });
 
 const plural = (cantidad, singular, varios) => (cantidad === 1 ? singular : varios);
+const nDias = (n) => `${entero.format(n)} ${plural(n, 'día', 'días')}`;
+const nUnidades = (n) => `${hastaUnDecimal.format(n)} ${plural(n, 'unidad', 'unidades')}`;
 
 /** Factor z del nivel de servicio. Solo se admiten los niveles de la tabla. */
 function factorZ(nivelServicio) {
@@ -203,89 +205,129 @@ function calcularSugerencia({
 const conExplicacion = (resultado) => ({ ...resultado, explicacion: explicar(resultado) });
 
 /**
- * Explicación en español de Chile, con coma decimal. Por ejemplo: "Vendes 3,0
- * al día (28 días con stock). Pides cada 7 días y el proveedor demora 2, así que
- * el pedido debe cubrir 9 días: 27 unidades más 7,4 de seguridad, redondeado a
- * 35. Tienes 12 y 0 en camino, faltan 23: se sugieren 24 (4 packs de 6)."
+ * Explicación para el administrador, en español de Chile y con coma decimal.
+ * Va una idea por línea (separadas por "\n"), en el orden en que se razona:
+ * cuánto se vende, para cuántos días hay que tener mercadería, cuánto se
+ * necesita y qué falta. Por ejemplo:
+ *
+ *   En los últimos 28 días vendiste en promedio 3,0 unidades al día.
+ *   Le pides a este proveedor cada 7 días y demora 2 días en entregar, así que
+ *     necesitas mercadería para 9 días.
+ *   En esos 9 días esperas vender 27 unidades; sumando 7,4 de reserva por si
+ *     vendes más de lo normal, necesitas 35 (redondeado hacia arriba).
+ *   Tienes 12 en stock, así que te faltan 23 para llegar a 35: se sugiere pedir
+ *     24 (4 packs de 6).
  */
 function explicar(r) {
-  const partes = [];
+  const lineas = [];
 
   if (r.estado === 'SIN_HISTORIAL') {
-    if (r.diasValidos === 0) {
-      partes.push('Todavía no hay días con stock en la ventana: decide la cantidad a mano.');
-    } else {
-      partes.push(
-        `Solo hay ${r.diasValidos} ${plural(r.diasValidos, 'día', 'días')} con stock en la ` +
-          `ventana y se necesitan ${r.minDiasValidos} para estimar la venta: decide la cantidad a mano.`,
-        r.diasValidos === 1
-          ? `Ese día vendiste ${decimal.format(r.ventaDiaria)}.`
-          : `En esos días vendiste ${decimal.format(r.ventaDiaria)} al día.`
-      );
-    }
+    lineas.push(...explicarSinHistorial(r));
   } else if (r.estado === 'SIN_ROTACION') {
-    partes.push(
-      `No registra ventas en los ${r.diasValidos} días con stock de la ventana, así que no se ` +
-        'sugiere comprar.'
-    );
+    const periodo =
+      r.diasExcluidos > 0
+        ? `en los ${nDias(r.diasValidos)} que tuvo stock de los últimos ${entero.format(r.diasValidos + r.diasExcluidos)}`
+        : `en los últimos ${nDias(r.diasValidos)}`;
+    lineas.push(`No se vendió nada ${periodo}, así que no se sugiere pedir.`);
   } else {
-    partes.push(
-      `Vendes ${decimal.format(r.ventaDiaria)} al día (${r.diasValidos} días con stock).`,
-      `${explicarCobertura(r)}.`,
-      explicarPosicion(r)
-    );
+    lineas.push(explicarVenta(r), explicarCobertura(r), explicarNivel(r), explicarPosicion(r));
   }
 
   if (r.avisos.includes('VENTA_ESPORADICA')) {
-    partes.push(
-      `Ojo: vendió solo ${r.diasConVenta} de ${r.diasValidos} días, así que la sugerencia es ` +
-        'menos confiable.'
-    );
-  }
-  if (r.avisos.includes('DIAS_EXCLUIDOS')) {
-    partes.push(
-      `Se dejaron fuera ${r.diasExcluidos} ${plural(r.diasExcluidos, 'día', 'días')} en que no ` +
-        'hubo stock.'
+    const conStock = r.diasExcluidos > 0 ? ' con stock' : '';
+    lineas.push(
+      `Atención: solo hubo ventas en ${entero.format(r.diasConVenta)} de los ` +
+        `${nDias(r.diasValidos)}${conStock}, así que esta sugerencia es menos confiable.`
     );
   }
 
-  return partes.join(' ');
+  return lineas.join('\n');
 }
 
-/** "Pides cada 7 días y el proveedor demora 2, así que el pedido debe cubrir 9 días: …" */
-function explicarCobertura(r) {
-  const frecuencia =
-    r.frecuenciaPedidoDias === 1 ? 'pides todos los días' : `pides cada ${r.frecuenciaPedidoDias} días`;
-  const entrega =
-    r.diasEntrega === 0 ? 'el proveedor entrega el mismo día' : `el proveedor demora ${r.diasEntrega}`;
-  const supuesto = r.sinProveedor
-    ? `Sin proveedor habitual se asume que ${frecuencia} y que ${entrega}`
-    : `${frecuencia.charAt(0).toUpperCase()}${frecuencia.slice(1)} y ${entrega}`;
+/** Sin días suficientes no hay cálculo: se dice por qué y se da la venta como referencia. */
+function explicarSinHistorial(r) {
+  if (r.diasValidos === 0) {
+    if (r.diasExcluidos === 0) {
+      return ['Todavía no tiene ventas registradas para calcular: decide la cantidad a mano.'];
+    }
+    const periodo = r.diasExcluidos === 1 ? 'el último día' : `los últimos ${nDias(r.diasExcluidos)}`;
+    return [`Estuvo agotado ${periodo}, así que no hay ventas para calcular: decide la cantidad a mano.`];
+  }
 
-  // El singular se decide con el valor que se muestra (0,96 se lee "1 unidad").
+  const lineas = [
+    `Solo hay ${nDias(r.diasValidos)} con stock para calcular la venta promedio y se necesitan ` +
+      `al menos ${entero.format(r.minDiasValidos)}: decide la cantidad a mano.`,
+  ];
+  if (r.diasExcluidos > 0) {
+    lineas.push(`No se contaron ${nDias(r.diasExcluidos)} en que estuvo agotado.`);
+  }
+  lineas.push(
+    r.diasValidos === 1
+      ? `Como referencia, ese día vendiste ${nUnidades(r.ventaDiaria)}.`
+      : `Como referencia, en esos ${nDias(r.diasValidos)} vendiste en promedio ` +
+          `${decimal.format(r.ventaDiaria)} unidades al día.`
+  );
+  return lineas;
+}
+
+/** "En los últimos 28 días vendiste en promedio 3,0 unidades al día." */
+function explicarVenta(r) {
+  const venta =
+    `En los últimos ${nDias(r.diasValidos + r.diasExcluidos)} vendiste en promedio ` +
+    `${decimal.format(r.ventaDiaria)} unidades al día`;
+  return r.diasExcluidos > 0
+    ? `${venta}, sin contar ${nDias(r.diasExcluidos)} en que estuvo agotado.`
+    : `${venta}.`;
+}
+
+/** "Le pides a este proveedor cada 7 días y demora 2 días en entregar, así que …" */
+function explicarCobertura(r) {
+  const cada = r.frecuenciaPedidoDias === 1 ? 'todos los días' : `cada ${nDias(r.frecuenciaPedidoDias)}`;
+  let supuesto;
+  if (r.sinProveedor) {
+    const entrega =
+      r.diasEntrega === 0 ? 'la entrega es el mismo día' : `la entrega demora ${nDias(r.diasEntrega)}`;
+    supuesto = `Como no tiene proveedor habitual, se asume que pides ${cada} y que ${entrega}`;
+  } else {
+    const entrega =
+      r.diasEntrega === 0 ? 'entrega el mismo día' : `demora ${nDias(r.diasEntrega)} en entregar`;
+    supuesto = `Le pides a este proveedor ${cada} y ${entrega}`;
+  }
+  return `${supuesto}, así que necesitas mercadería para ${nDias(r.diasCobertura)}.`;
+}
+
+/** "En esos 9 días esperas vender 27 unidades; sumando 7,4 de reserva …, necesitas 35 …" */
+function explicarNivel(r) {
+  const enEsos = r.diasCobertura === 1 ? 'En ese día' : `En esos ${nDias(r.diasCobertura)}`;
+  // Se muestra con un decimal y el singular se decide con ese valor (0,96 se lee "1 unidad").
   const demandaCobertura = Math.round(r.ventaDiaria * r.diasCobertura * 10) / 10;
-  const unidades = `${hastaUnDecimal.format(demandaCobertura)} ${plural(demandaCobertura, 'unidad', 'unidades')}`;
-  const seguridad =
-    r.stockSeguridad === 0
-      ? `${unidades}, sin stock de seguridad porque la venta no varía`
-      : `${unidades} más ${decimal.format(r.stockSeguridad)} de seguridad`;
+  const necesitas = entero.format(r.nivelObjetivoSinTope);
 
   let texto =
-    `${supuesto}, así que el pedido debe cubrir ${r.diasCobertura} ` +
-    `${plural(r.diasCobertura, 'día', 'días')}: ${seguridad}, redondeado a ${entero.format(r.nivelObjetivoSinTope)}`;
+    r.stockSeguridad === 0
+      ? `${enEsos} esperas vender ${nUnidades(demandaCobertura)}, así que necesitas ${necesitas}; ` +
+        'no se suma reserva porque vendes lo mismo todos los días.'
+      : `${enEsos} esperas vender ${nUnidades(demandaCobertura)}; sumando ` +
+        `${decimal.format(r.stockSeguridad)} de reserva por si vendes más de lo normal, ` +
+        `necesitas ${necesitas} (redondeado hacia arriba).`;
+
   if (r.avisos.includes('LIMITADO_POR_VENCIMIENTO')) {
     texto +=
-      `, pero como dura ${r.vidaUtilDias} ${plural(r.vidaUtilDias, 'día', 'días')} se limita a ` +
-      entero.format(r.nivelObjetivo);
+      ` Como el producto dura ${nDias(r.vidaUtilDias)}, se limita a ${entero.format(r.nivelObjetivo)}, ` +
+      'que es lo que alcanzas a vender antes de que venza.';
   }
   return texto;
 }
 
-/** "Tienes 12 y 0 en camino, faltan 23: se sugieren 24 (4 packs de 6)." */
+/** "Tienes 12 en stock, así que te faltan 23 para llegar a 35: se sugiere pedir 24 (4 packs de 6)." */
 function explicarPosicion(r) {
-  const tienes = `Tienes ${entero.format(r.stockActual)} y ${entero.format(r.enCamino)} en camino`;
+  const enCamino = r.enCamino > 0 ? ` y ${entero.format(r.enCamino)} en camino` : '';
+  const tienes = `Tienes ${entero.format(r.stockActual)} en stock${enCamino}`;
+  const nivel = entero.format(r.nivelObjetivo);
+
   if (r.cantidadSugerida === 0) {
-    return `${tienes}, que alcanzan: no hace falta pedir.`;
+    const cubre = r.nivelObjetivo === 1 ? 'la unidad' : `las ${nivel}`;
+    return `${tienes}, suficiente para cubrir ${cubre} que necesitas, así que no hace falta pedir.`;
   }
 
   const packs =
@@ -293,15 +335,16 @@ function explicarPosicion(r) {
       ? ` (${entero.format(r.packs)} ${plural(r.packs, 'pack', 'packs')} de ${entero.format(r.unidadCompra)})`
       : '';
   let texto =
-    `${tienes}, ${plural(r.cantidadBruta, 'falta', 'faltan')} ${entero.format(r.cantidadBruta)}: ` +
-    `${plural(r.cantidadSugerida, 'se sugiere', 'se sugieren')} ${entero.format(r.cantidadSugerida)}${packs}.`;
+    `${tienes}, así que te ${plural(r.cantidadBruta, 'falta', 'faltan')} ` +
+    `${entero.format(r.cantidadBruta)} para llegar a ${nivel}: ` +
+    `se sugiere pedir ${entero.format(r.cantidadSugerida)}${packs}.`;
 
   // Redondear al pack puede dejar algo sobre el tope por vencimiento.
   const sobreTope = r.posicion + r.cantidadSugerida - r.nivelObjetivo;
   if (r.avisos.includes('LIMITADO_POR_VENCIMIENTO') && sobreTope > 0) {
     texto +=
-      ` Redondear al pack deja ${sobreTope} ${plural(sobreTope, 'unidad', 'unidades')} sobre ` +
-      'el tope por vencimiento.';
+      ` Al pedir packs completos quedarías con ${nUnidades(sobreTope)} más de lo que alcanzas a ` +
+      'vender antes de que venza.';
   }
   return texto;
 }

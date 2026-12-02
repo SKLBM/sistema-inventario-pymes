@@ -391,7 +391,7 @@ function GrupoProveedor({
                   </tr>
                   {abierto && (
                     <tr className="bg-slate-50">
-                      <td colSpan={8} className="px-3 py-3 text-sm text-slate-600">
+                      <td colSpan={8} className="whitespace-pre-line px-3 py-3 text-sm leading-6 text-slate-600">
                         {p.explicacion}
                       </td>
                     </tr>
