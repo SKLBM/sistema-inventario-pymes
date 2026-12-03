@@ -5,6 +5,8 @@
  * etiquetas asociadas a los campos, contraste suficiente y foco visible.
  */
 
+import { useEffect, useId, useRef } from 'react';
+
 export function Tarjeta({ titulo, accion, children, className = '' }) {
   return (
     <section className={`rounded-xl border border-slate-200 bg-white shadow-sm ${className}`}>
@@ -35,28 +37,40 @@ export function Indicador({ etiqueta, valor, detalle, tono = 'neutro' }) {
   );
 }
 
+const VARIANTES_BOTON = {
+  primario: 'bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline-blue-600',
+  secundario:
+    'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 focus-visible:outline-slate-500',
+  peligro: 'bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600',
+  // Acción destructiva que no debe llamar la atención antes de tiempo (filas de tablas).
+  peligroSuave:
+    'bg-white text-red-700 border border-red-200 hover:bg-red-50 hover:border-red-300 focus-visible:outline-red-600',
+  exito: 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:outline-emerald-600',
+};
+
+const TAMANOS_BOTON = {
+  normal: 'rounded-lg px-4 py-2 text-sm',
+  // Para las acciones de cada fila de una tabla.
+  chico: 'rounded-md px-2.5 py-1 text-xs',
+};
+
+/** Clases de un botón, para dar el mismo aspecto a un <Link> de navegación. */
+export function claseBoton({ variante = 'primario', tamano = 'normal' } = {}) {
+  return `inline-flex items-center justify-center gap-2 font-medium transition
+    focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2
+    disabled:cursor-not-allowed disabled:opacity-50 ${TAMANOS_BOTON[tamano]} ${VARIANTES_BOTON[variante]}`;
+}
+
 export function Boton({
   children,
   variante = 'primario',
+  tamano = 'normal',
   tipo = 'button',
   className = '',
   ...props
 }) {
-  const variantes = {
-    primario: 'bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline-blue-600',
-    secundario:
-      'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 focus-visible:outline-slate-500',
-    peligro: 'bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600',
-    exito: 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:outline-emerald-600',
-  };
   return (
-    <button
-      type={tipo}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition
-        focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2
-        disabled:cursor-not-allowed disabled:opacity-50 ${variantes[variante]} ${className}`}
-      {...props}
-    >
+    <button type={tipo} className={`${claseBoton({ variante, tamano })} ${className}`} {...props}>
       {children}
     </button>
   );
@@ -125,6 +139,70 @@ export function Aviso({ tipo = 'info', children, onCerrar }) {
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Diálogo de confirmación para acciones delicadas. Usa <dialog> nativo, que
+ * bloquea el resto de la página, retiene el foco y se cierra con Esc. El foco
+ * inicial queda en "Cancelar", para que un Enter apresurado no confirme.
+ */
+export function Confirmacion({
+  abierta,
+  titulo,
+  children,
+  textoConfirmar,
+  varianteConfirmar = 'peligro',
+  onConfirmar,
+  onCancelar,
+  ocupado = false,
+  confirmarDeshabilitado = false,
+  amplio = false,
+}) {
+  const dialogo = useRef(null);
+  const cancelar = useRef(null);
+  const idTitulo = useId();
+
+  useEffect(() => {
+    const elemento = dialogo.current;
+    if (abierta && !elemento.open) {
+      elemento.showModal();
+      // showModal() enfocaría el primer control del contenido (p. ej. una casilla).
+      cancelar.current?.focus();
+    }
+    if (!abierta && elemento.open) elemento.close();
+  }, [abierta]);
+
+  return (
+    <dialog
+      ref={dialogo}
+      aria-labelledby={idTitulo}
+      // Esc dispara "cancel": se avisa al padre en vez de cerrar por fuera de su estado.
+      onCancel={(evento) => {
+        evento.preventDefault();
+        if (!ocupado) onCancelar();
+      }}
+      className={`m-auto w-[calc(100%-2rem)] ${amplio ? 'max-w-xl' : 'max-w-md'} rounded-xl border border-slate-200 bg-white shadow-xl backdrop:bg-slate-900/40`}
+    >
+      <div className="space-y-2 p-5">
+        <h2 id={idTitulo} className="text-base font-semibold text-slate-900">
+          {titulo}
+        </h2>
+        <div className="space-y-2 text-sm text-slate-600">{children}</div>
+      </div>
+      <div className="flex justify-end gap-3 rounded-b-xl border-t border-slate-100 bg-slate-50 px-5 py-3">
+        <Boton ref={cancelar} variante="secundario" onClick={onCancelar} disabled={ocupado}>
+          Cancelar
+        </Boton>
+        <Boton
+          variante={varianteConfirmar}
+          onClick={onConfirmar}
+          disabled={ocupado || confirmarDeshabilitado}
+        >
+          {textoConfirmar}
+        </Boton>
+      </div>
+    </dialog>
   );
 }
 

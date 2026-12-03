@@ -6,6 +6,7 @@ import {
   Boton,
   Cargando,
   Campo,
+  Confirmacion,
   Entrada,
   Etiqueta,
   Seleccion,
@@ -85,28 +86,34 @@ export default function Usuarios() {
     }
   }
 
-  async function cambiarRol(usuario) {
-    const nuevoRol = usuario.rol === 'ADMINISTRADOR' ? 'ENCARGADO' : 'ADMINISTRADOR';
+  // Cambio de rol o desactivación pendiente de confirmar: { accion: 'rol' | 'baja', usuario }.
+  const [pendiente, setPendiente] = useState(null);
+  const [procesando, setProcesando] = useState(false);
+
+  async function confirmarPendiente() {
+    const { accion, usuario } = pendiente;
     setError(null);
+    setMensaje(null);
+    setProcesando(true);
     try {
-      await api.actualizarUsuario(usuario.id_usuario, { rol: nuevoRol });
-      setMensaje(`${usuario.nombre} ahora tiene el rol ${nuevoRol.toLowerCase()}.`);
+      if (accion === 'rol') {
+        const nuevoRol = usuario.rol === 'ADMINISTRADOR' ? 'ENCARGADO' : 'ADMINISTRADOR';
+        await api.actualizarUsuario(usuario.id_usuario, { rol: nuevoRol });
+        setMensaje(`${usuario.nombre} ahora tiene el rol ${nuevoRol.toLowerCase()}.`);
+      } else {
+        await api.desactivarUsuario(usuario.id_usuario);
+        setMensaje(`La cuenta de ${usuario.nombre} fue desactivada.`);
+      }
       cargar();
     } catch (fallo) {
       setError(fallo.message);
+    } finally {
+      setProcesando(false);
+      setPendiente(null);
     }
   }
 
-  async function desactivar(usuario) {
-    setError(null);
-    try {
-      await api.desactivarUsuario(usuario.id_usuario);
-      setMensaje(`La cuenta de ${usuario.nombre} fue desactivada.`);
-      cargar();
-    } catch (fallo) {
-      setError(fallo.message);
-    }
-  }
+  const aAdministrador = pendiente?.usuario.rol !== 'ADMINISTRADOR';
 
   return (
     <div className="space-y-6">
@@ -213,22 +220,26 @@ export default function Usuarios() {
                       )}
                     </td>
                     <td className="py-2.5 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => cambiarRol(u)}
-                        className="text-xs font-medium text-blue-600 hover:text-blue-800"
-                      >
-                        Cambiar rol
-                      </button>
-                      {u.activo && u.id_usuario !== usuarioActual?.id && (
-                        <button
-                          type="button"
-                          onClick={() => desactivar(u)}
-                          className="ml-3 text-xs font-medium text-red-600 hover:text-red-800"
+                      <div className="inline-flex gap-2">
+                        <Boton
+                          variante="secundario"
+                          tamano="chico"
+                          onClick={() => setPendiente({ accion: 'rol', usuario: u })}
+                          aria-label={`Cambiar el rol de ${u.nombre}`}
                         >
-                          Desactivar
-                        </button>
-                      )}
+                          Cambiar rol
+                        </Boton>
+                        {u.activo && u.id_usuario !== usuarioActual?.id && (
+                          <Boton
+                            variante="peligroSuave"
+                            tamano="chico"
+                            onClick={() => setPendiente({ accion: 'baja', usuario: u })}
+                            aria-label={`Desactivar a ${u.nombre}`}
+                          >
+                            Desactivar
+                          </Boton>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -284,6 +295,48 @@ export default function Usuarios() {
           </div>
         )}
       </Tarjeta>
+
+      <Confirmacion
+        abierta={Boolean(pendiente)}
+        titulo={
+          pendiente?.accion === 'baja'
+            ? '¿Desactivar esta cuenta?'
+            : aAdministrador
+              ? '¿Dar rol de administrador?'
+              : '¿Quitar el rol de administrador?'
+        }
+        textoConfirmar={
+          procesando
+            ? 'Guardando...'
+            : pendiente?.accion === 'baja'
+              ? 'Desactivar'
+              : aAdministrador
+                ? 'Hacer administrador'
+                : 'Cambiar a encargado'
+        }
+        varianteConfirmar={pendiente?.accion === 'baja' ? 'peligro' : 'primario'}
+        onConfirmar={confirmarPendiente}
+        onCancelar={() => setPendiente(null)}
+        ocupado={procesando}
+      >
+        {pendiente?.accion === 'baja' && (
+          <p>
+            <strong className="text-slate-900">{pendiente.usuario.nombre}</strong> (
+            {pendiente.usuario.email}) no podrá volver a iniciar sesión. Su historial se conserva.
+          </p>
+        )}
+        {pendiente?.accion === 'rol' && (
+          <>
+            <p>
+              <strong className="text-slate-900">{pendiente.usuario.nombre}</strong>{' '}
+              {aAdministrador
+                ? 'podrá gestionar usuarios, crear categorías y dar de baja productos.'
+                : 'pasará a encargado y dejará de poder gestionar usuarios, crear categorías y dar de baja productos.'}
+            </p>
+            <p>El cambio rige desde su próximo inicio de sesión.</p>
+          </>
+        )}
+      </Confirmacion>
     </div>
   );
 }

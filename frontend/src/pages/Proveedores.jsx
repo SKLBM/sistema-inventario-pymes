@@ -240,13 +240,14 @@ export default function Proveedores() {
                     </td>
                     <td className="py-2.5 text-right">
                       {puedeEditar && (
-                        <button
-                          type="button"
+                        <Boton
+                          variante="secundario"
+                          tamano="chico"
                           onClick={() => abrirEdicion(p)}
-                          className="text-xs font-medium text-blue-600 hover:text-blue-800"
+                          aria-label={`Editar ${p.nombre}`}
                         >
                           Editar
-                        </button>
+                        </Boton>
                       )}
                     </td>
                   </tr>

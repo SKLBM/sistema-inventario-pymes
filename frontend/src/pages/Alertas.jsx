@@ -8,6 +8,7 @@ import {
   Etiqueta,
   Tarjeta,
   Vacio,
+  claseBoton,
   fechaHora,
 } from '../components/ui.jsx';
 
@@ -122,21 +123,21 @@ export default function Alertas() {
                       </Etiqueta>
                     </td>
                     <td className="py-2.5 text-right whitespace-nowrap">
-                      <Link
-                        to="/entrada"
-                        className="text-xs font-medium text-blue-600 hover:text-blue-800"
-                      >
-                        Ingresar mercadería
-                      </Link>
-                      {a.estado === 'ACTIVA' && (
-                        <button
-                          type="button"
-                          onClick={() => resolver(a)}
-                          className="ml-3 text-xs font-medium text-slate-600 hover:text-slate-900"
-                        >
-                          Marcar resuelta
-                        </button>
-                      )}
+                      <div className="inline-flex gap-2">
+                        <Link to="/entrada" className={claseBoton({ variante: 'secundario', tamano: 'chico' })}>
+                          Ingresar mercadería
+                        </Link>
+                        {a.estado === 'ACTIVA' && (
+                          <Boton
+                            variante="secundario"
+                            tamano="chico"
+                            onClick={() => resolver(a)}
+                            aria-label={`Marcar resuelta la alerta de ${a.producto}`}
+                          >
+                            Marcar resuelta
+                          </Boton>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -6,6 +6,7 @@ import {
   Boton,
   Campo,
   Cargando,
+  Confirmacion,
   Entrada,
   Etiqueta,
   Seleccion,
@@ -46,6 +47,9 @@ export default function Productos() {
   const [error, setError] = useState(null);
   const [mensaje, setMensaje] = useState(null);
   const [enviando, setEnviando] = useState(false);
+  // Producto cuya baja espera confirmación en el diálogo.
+  const [bajaPendiente, setBajaPendiente] = useState(null);
+  const [dandoDeBaja, setDandoDeBaja] = useState(false);
 
   const cargar = useCallback(() => {
     api
@@ -150,14 +154,24 @@ export default function Productos() {
     }
   }
 
-  async function desactivar(producto) {
+  async function confirmarBaja() {
+    const producto = bajaPendiente;
     setError(null);
+    setMensaje(null);
+    setDandoDeBaja(true);
     try {
       await api.eliminarProducto(producto.id_producto);
       setMensaje(`El producto ${producto.sku} fue dado de baja del catálogo.`);
+      if (editando === producto.id_producto) {
+        setMostrarFormulario(false);
+        setEditando(null);
+      }
       cargar();
     } catch (fallo) {
       setError(fallo.message);
+    } finally {
+      setDandoDeBaja(false);
+      setBajaPendiente(null);
     }
   }
 
@@ -397,22 +411,26 @@ export default function Productos() {
                       )}
                     </td>
                     <td className="py-2.5 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => abrirEdicion(p)}
-                        className="text-xs font-medium text-blue-600 hover:text-blue-800"
-                      >
-                        Editar
-                      </button>
-                      {esAdministrador && (
-                        <button
-                          type="button"
-                          onClick={() => desactivar(p)}
-                          className="ml-3 text-xs font-medium text-red-600 hover:text-red-800"
+                      <div className="inline-flex gap-2">
+                        <Boton
+                          variante="secundario"
+                          tamano="chico"
+                          onClick={() => abrirEdicion(p)}
+                          aria-label={`Editar ${p.nombre}`}
                         >
-                          Dar de baja
-                        </button>
-                      )}
+                          Editar
+                        </Boton>
+                        {esAdministrador && (
+                          <Boton
+                            variante="peligroSuave"
+                            tamano="chico"
+                            onClick={() => setBajaPendiente(p)}
+                            aria-label={`Dar de baja ${p.nombre}`}
+                          >
+                            Dar de baja
+                          </Boton>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -421,6 +439,26 @@ export default function Productos() {
           </div>
         )}
       </Tarjeta>
+
+      <Confirmacion
+        abierta={Boolean(bajaPendiente)}
+        titulo="¿Dar de baja este producto?"
+        textoConfirmar={dandoDeBaja ? 'Dando de baja...' : 'Dar de baja'}
+        onConfirmar={confirmarBaja}
+        onCancelar={() => setBajaPendiente(null)}
+        ocupado={dandoDeBaja}
+      >
+        {bajaPendiente && (
+          <>
+            <p>
+              <strong className="text-slate-900">{bajaPendiente.nombre}</strong> ({bajaPendiente.sku})
+              dejará de aparecer en el catálogo y en la sugerencia de compra, y no se podrán registrar
+              ingresos ni retiros de él.
+            </p>
+            <p>Su historial de movimientos se conserva. La baja no se puede deshacer desde el sistema.</p>
+          </>
+        )}
+      </Confirmacion>
     </div>
   );
 }
