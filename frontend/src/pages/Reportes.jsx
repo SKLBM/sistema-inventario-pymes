@@ -53,29 +53,34 @@ export default function Reportes() {
       .catch(() => {});
   }, []);
 
-  const generar = async (evento) => {
-    evento?.preventDefault();
-    setError(null);
-    setCargando(true);
-    try {
-      const { datos } = await api.reporteMovimientos({
-        desde: filtros.desde || null,
-        hasta: filtros.hasta || null,
-        idCategoria: filtros.idCategoria || null,
-        tipo: filtros.tipo || null,
-      });
-      setReporte(datos);
-    } catch (fallo) {
-      setError(fallo.message);
-    } finally {
-      setCargando(false);
-    }
-  };
-
+  // El reporte sigue a los filtros: se regenera al cambiar cualquiera, con una
+  // breve espera. Se guarda junto a los filtros con que se pidió, para que el
+  // CSV lleve siempre las fechas de lo que se ve. Si los filtros cambian antes
+  // de que llegue la respuesta, esa respuesta se descarta.
   useEffect(() => {
-    generar();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    let vigente = true;
+    const temporizador = setTimeout(async () => {
+      setError(null);
+      setCargando(true);
+      try {
+        const { datos } = await api.reporteMovimientos({
+          desde: filtros.desde || null,
+          hasta: filtros.hasta || null,
+          idCategoria: filtros.idCategoria || null,
+          tipo: filtros.tipo || null,
+        });
+        if (vigente) setReporte({ ...datos, filtros });
+      } catch (fallo) {
+        if (vigente) setError(fallo.message);
+      } finally {
+        if (vigente) setCargando(false);
+      }
+    }, 250);
+    return () => {
+      vigente = false;
+      clearTimeout(temporizador);
+    };
+  }, [filtros]);
 
   /** Exporta el reporte a CSV separado por punto y coma (formato de Excel en Chile). */
   function exportarCsv() {
@@ -113,7 +118,8 @@ export default function Reportes() {
     const blob = new Blob([`﻿${contenido}`], { type: 'text/csv;charset=utf-8;' });
     const enlace = document.createElement('a');
     enlace.href = URL.createObjectURL(blob);
-    enlace.download = `movimientos_${filtros.desde}_a_${filtros.hasta}.csv`;
+    const { desde, hasta } = reporte.filtros;
+    enlace.download = `movimientos_${desde || 'inicio'}_a_${hasta || 'hoy'}.csv`;
     enlace.click();
     URL.revokeObjectURL(enlace.href);
   }
@@ -127,8 +133,17 @@ export default function Reportes() {
 
       {error && <Aviso tipo="error" onCerrar={() => setError(null)}>{error}</Aviso>}
 
-      <Tarjeta titulo="Filtros del reporte">
-        <form onSubmit={generar} className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <Tarjeta
+        titulo="Filtros del reporte"
+        accion={
+          cargando && (
+            <span className="text-xs text-slate-500" role="status">
+              Actualizando...
+            </span>
+          )
+        }
+      >
+        <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <Campo etiqueta="Desde" id="desde">
             <Entrada
               id="desde"
@@ -171,14 +186,11 @@ export default function Reportes() {
             </Seleccion>
           </Campo>
           <div className="flex gap-2">
-            <Boton tipo="submit" disabled={cargando}>
-              {cargando ? 'Generando...' : 'Generar'}
-            </Boton>
             <Boton variante="secundario" onClick={exportarCsv} disabled={!reporte?.totalRegistros}>
               Exportar CSV
             </Boton>
           </div>
-        </form>
+        </div>
       </Tarjeta>
 
       {reporte && (
