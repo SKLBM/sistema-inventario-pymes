@@ -356,9 +356,6 @@ function GrupoProveedor({
                           placeholder="0"
                         />
                       </div>
-                      {p.unidadCompra > 1 && (
-                        <p className="mt-1 text-xs text-slate-400">pack de {p.unidadCompra}</p>
-                      )}
                     </td>
                     <td className="py-2.5 pr-4">
                       <Etiqueta tono={estado.tono}>{estado.texto}</Etiqueta>

@@ -81,7 +81,8 @@ export function Campo({ etiqueta, id, error, ayuda, children }) {
 
 const claseControl =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ' +
-  'placeholder:text-slate-400 focus:border-blue-500 focus:outline focus:outline-2 focus:outline-blue-500/30';
+  'placeholder:text-slate-400 focus:border-blue-500 focus:outline focus:outline-2 focus:outline-blue-500/30 ' +
+  'disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-500 disabled:shadow-none';
 
 export function Entrada({ className = '', ...props }) {
   return <input className={`${claseControl} ${className}`} {...props} />;

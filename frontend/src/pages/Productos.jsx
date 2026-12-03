@@ -229,7 +229,7 @@ export default function Productos() {
               </Campo>
 
               <Campo
-                etiqueta="Stock inicial"
+                etiqueta={editando ? 'Stock actual' : 'Stock inicial'}
                 id="stockActual"
                 error={errores.stockActual}
                 ayuda={editando ? 'Solo cambia con movimientos' : undefined}
@@ -280,12 +280,7 @@ export default function Productos() {
                 </Seleccion>
               </Campo>
 
-              <Campo
-                etiqueta="Unidad de compra"
-                id="unidadCompra"
-                error={errores.unidadCompra}
-                ayuda="Se pide en múltiplos de esta cantidad (pack o caja)."
-              >
+              <Campo etiqueta="Unidad de compra" id="unidadCompra" error={errores.unidadCompra}>
                 <Entrada
                   id="unidadCompra"
                   type="number"
