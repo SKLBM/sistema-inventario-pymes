@@ -15,14 +15,18 @@ import {
   fechaHora,
 } from '../components/ui.jsx';
 
-/** Fecha de hace N días en formato AAAA-MM-DD. */
+// Fecha AAAA-MM-DD en hora de Chile, que es como el backend cuenta los días. Con
+// toISOString() saldría en UTC y, de noche, ya sería el día siguiente.
+const formatoDiaChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' });
+
+/** Fecha de hace N días en formato AAAA-MM-DD, en hora de Chile. */
 const haceDias = (dias) => {
   const fecha = new Date();
   fecha.setDate(fecha.getDate() - dias);
-  return fecha.toISOString().slice(0, 10);
+  return formatoDiaChile.format(fecha);
 };
 
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => haceDias(0);
 
 /**
  * Vista Reportes (sección 5.5 del portafolio).
