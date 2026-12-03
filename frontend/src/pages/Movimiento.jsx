@@ -76,6 +76,9 @@ export default function Movimiento({ tipo }) {
     [productos, formulario.idProducto]
   );
 
+  // Solo la compra viene de un proveedor; un ajuste o una devolución no lo llevan.
+  const esCompra = esEntrada && formulario.motivo === 'COMPRA';
+
   const actualizar = (campo) => (evento) => {
     setFormulario((previo) => ({ ...previo, [campo]: evento.target.value }));
     setErrores((previo) => ({ ...previo, [campo]: undefined }));
@@ -94,7 +97,7 @@ export default function Movimiento({ tipo }) {
         tipo,
         cantidad: Number(formulario.cantidad),
         motivo: formulario.motivo || null,
-        idProveedor: esEntrada && formulario.idProveedor ? Number(formulario.idProveedor) : null,
+        idProveedor: esCompra && formulario.idProveedor ? Number(formulario.idProveedor) : null,
         observacion: formulario.observacion.trim() || null,
       });
 
@@ -135,7 +138,7 @@ export default function Movimiento({ tipo }) {
         </h1>
         <p className="text-sm text-slate-500">
           {esEntrada
-            ? 'Recepción de productos desde un proveedor.'
+            ? 'Compras a proveedor, devoluciones de clientes y ajustes de inventario.'
             : 'Venta, merma, vencimiento o devolución de productos. Solo las ventas cuentan para la sugerencia de compra.'}
         </p>
       </header>
@@ -225,14 +228,15 @@ export default function Movimiento({ tipo }) {
               </Campo>
             </div>
 
-            {esEntrada && (
+            {esCompra && (
               <Campo etiqueta="Proveedor" id="idProveedor" error={errores.idProveedor}>
                 <Seleccion
                   id="idProveedor"
+                  required
                   value={formulario.idProveedor}
                   onChange={actualizar('idProveedor')}
                 >
-                  <option value="">Sin proveedor asociado</option>
+                  <option value="">Seleccione un proveedor...</option>
                   {proveedores.map((p) => (
                     <option key={p.id_proveedor} value={p.id_proveedor}>
                       {p.nombre}

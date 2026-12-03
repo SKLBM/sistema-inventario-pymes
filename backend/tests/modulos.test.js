@@ -93,6 +93,7 @@ describe('CP-REP — Módulo de reportes', () => {
       tipo: 'ENTRADA',
       cantidad: 5,
       motivo: 'COMPRA',
+      idProveedor: 1,
     });
 
     const res = await conEncargado('get', '/api/reportes/movimientos?tipo=ENTRADA');
@@ -395,6 +396,7 @@ describe('CP-GEN — Comportamiento general de la API', () => {
       tipo: 'ENTRADA',
       cantidad: 5,
       motivo: 'COMPRA',
+      idProveedor: 1,
     });
 
     expect(res.status).toBe(409);

@@ -5,8 +5,8 @@ Ejecución automatizada con Jest y Supertest sobre la base `inventario_test`.
 
 | | |
 |---|---|
-| Total de casos ejecutados | 131 |
-| Casos aprobados | 131 |
+| Total de casos ejecutados | 135 |
+| Casos aprobados | 135 |
 | Tasa de aprobación | 100% |
 | Cobertura de la capa de lógica de negocio | 98,81% |
 | Cobertura global del backend | 98,53% |
@@ -82,6 +82,10 @@ Módulo de mayor riesgo técnico del proyecto (sección 5.6 del portafolio).
 | CP-MOV-19 | Motivo que no corresponde al tipo (entrada por venta, salida por compra) | 422 indicando el campo `motivo`; el stock no cambia | Aprobado |
 | CP-MOV-20 | Registro dentro de una transacción externa | Si la transacción externa se revierte no queda ni el movimiento ni el cambio de stock; si se confirma, ambos quedan | Aprobado |
 | CP-MOV-21 | Salida sin motivo o salida asociada a un pedido, insertadas directamente en la base | Rechazadas por las restricciones `chk_movimiento_motivo` y `chk_movimiento_pedido` | Aprobado |
+| CP-MOV-22 | Entrada por compra sin proveedor | 422 indicando el campo `idProveedor`; el stock no cambia | Aprobado |
+| CP-MOV-23 | Proveedor en un ajuste, una devolución de cliente o una salida | 422 indicando el campo `idProveedor`: solo las compras llevan proveedor | Aprobado |
+| CP-MOV-24 | Entrada por ajuste o por devolución de cliente sin proveedor | 201, se registran sin proveedor y el stock sube | Aprobado |
+| CP-MOV-25 | Compra a un proveedor inexistente o desactivado | 404 con código `PROVEEDOR_NO_ENCONTRADO`; el stock no cambia | Aprobado |
 
 ## 4. Módulo de alertas de stock mínimo (PC5)
 
@@ -227,7 +231,7 @@ en hora de Chile no depende de la zona horaria del servidor.
 |------------------|------------------------|-----------|
 | PC1 — Autenticación y sesión | 10 | 10 |
 | PC2 — Autorización por rol | 8 | 8 |
-| PC3 — Validación de datos de entrada | 14 | 14 |
+| PC3 — Validación de datos de entrada | 16 | 16 |
 | PC4 — Verificación de stock disponible | 3 | 3 |
 | PC5 — Evaluación de umbral mínimo | 10 | 10 |
 | PC6 — Integridad transaccional | 6 | 6 |
@@ -235,6 +239,7 @@ en hora de Chile no depende de la zona horaria del servidor.
 Los casos nuevos del módulo de sugerencia de compra suman a PC1 (CP-SUG-01, CP-PED-01),
 PC2 (CP-SUG-02, CP-PED-01), PC3 (CP-PROD-16, CP-MOV-19, CP-CAT-08, CP-SUG-03,
 CP-PED-03, CP-PED-10), PC5 (CP-PED-07) y PC6 (CP-MOV-20, CP-PED-08, CP-PED-14).
+El proveedor obligatorio en las compras suma a PC3 los casos CP-MOV-22 y CP-MOV-23.
 
 ## Observaciones
 

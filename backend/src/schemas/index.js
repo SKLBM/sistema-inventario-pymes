@@ -102,7 +102,21 @@ const registrarMovimiento = z
       !datos.motivo ||
       (datos.tipo === 'SALIDA' ? MOTIVOS_SALIDA : MOTIVOS_ENTRADA).includes(datos.motivo),
     { message: 'El motivo no corresponde al tipo de movimiento.', path: ['motivo'] }
-  );
+  )
+  // Solo la compra viene de un proveedor: la exige y no la admite en otros
+  // motivos (un ajuste o una devolución de cliente no tienen proveedor).
+  .refine((datos) => !esCompra(datos) || datos.idProveedor, {
+    message: 'Debe indicar el proveedor de la compra.',
+    path: ['idProveedor'],
+  })
+  .refine((datos) => !datos.idProveedor || esCompra(datos), {
+    message: 'Solo las compras a proveedor llevan proveedor.',
+    path: ['idProveedor'],
+  });
+
+function esCompra(datos) {
+  return datos.tipo === 'ENTRADA' && datos.motivo === 'COMPRA';
+}
 
 const filtroMovimientos = z.object({
   idProducto: z.coerce.number().int().positive().optional(),

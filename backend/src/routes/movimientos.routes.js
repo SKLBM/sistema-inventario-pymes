@@ -6,6 +6,7 @@ const { validar } = require('../middleware/validate');
 const { autenticar, autorizar } = require('../middleware/auth');
 const esquemas = require('../schemas');
 const movimientoService = require('../services/movimiento.service');
+const { obtenerProveedor } = require('../services/catalogo.service');
 
 const router = express.Router();
 
@@ -40,6 +41,11 @@ router.post(
   autorizar('ADMINISTRADOR', 'ENCARGADO'),
   validar(esquemas.registrarMovimiento),
   asyncHandler(async (req, res) => {
+    // Una compra manual se asocia a un proveedor activo. La recepción de pedidos
+    // no pasa por aquí: recibe aunque el proveedor se haya desactivado después.
+    if (req.body.idProveedor) {
+      await obtenerProveedor(req.body.idProveedor);
+    }
     const resultado = await movimientoService.registrar({
       ...req.body,
       idUsuario: req.usuario.id,

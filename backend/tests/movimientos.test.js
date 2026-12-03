@@ -254,4 +254,59 @@ describe('CP-MOV — Registro de movimientos de inventario', () => {
     );
     await expect(salidaConPedido).rejects.toMatchObject({ constraint: 'chk_movimiento_pedido' });
   });
+
+  test('CP-MOV-22 (PC3): una compra sin proveedor es rechazada', async () => {
+    const res = await registrar({ idProducto: 1, tipo: 'ENTRADA', cantidad: 5, motivo: 'COMPRA' });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error.detalles).toEqual([
+      { campo: 'idProveedor', mensaje: 'Debe indicar el proveedor de la compra.' },
+    ]);
+    expect(await stockDe(1)).toBe(24);
+  });
+
+  test('CP-MOV-23 (PC3): solo las compras llevan proveedor', async () => {
+    const intentos = [
+      { tipo: 'ENTRADA', motivo: 'AJUSTE' },
+      { tipo: 'ENTRADA', motivo: 'DEVOLUCION' },
+      { tipo: 'SALIDA', motivo: 'DEVOLUCION' },
+    ];
+
+    for (const intento of intentos) {
+      const res = await registrar({ idProducto: 1, cantidad: 5, idProveedor: 1, ...intento });
+      expect(res.status).toBe(422);
+      expect(res.body.error.detalles).toEqual([
+        { campo: 'idProveedor', mensaje: 'Solo las compras a proveedor llevan proveedor.' },
+      ]);
+    }
+    expect(await stockDe(1)).toBe(24);
+  });
+
+  test('CP-MOV-24: un ajuste o una devolución de cliente entran sin proveedor', async () => {
+    const ajuste = await registrar({ idProducto: 1, tipo: 'ENTRADA', cantidad: 2, motivo: 'AJUSTE' });
+    const devolucion = await registrar({ idProducto: 1, tipo: 'ENTRADA', cantidad: 3, motivo: 'DEVOLUCION' });
+
+    expect(ajuste.status).toBe(201);
+    expect(devolucion.status).toBe(201);
+    const { rows } = await pool.query(
+      'SELECT motivo, id_proveedor FROM movimiento WHERE id_producto = 1 ORDER BY id_movimiento'
+    );
+    expect(rows).toEqual([
+      { motivo: 'AJUSTE', id_proveedor: null },
+      { motivo: 'DEVOLUCION', id_proveedor: null },
+    ]);
+    expect(await stockDe(1)).toBe(29);
+  });
+
+  test('CP-MOV-25: una compra a un proveedor inexistente o desactivado es rechazada', async () => {
+    await pool.query('UPDATE proveedor SET activo = FALSE WHERE id_proveedor = 3');
+    const compra = { idProducto: 1, tipo: 'ENTRADA', cantidad: 5, motivo: 'COMPRA' };
+
+    for (const idProveedor of [99, 3]) {
+      const res = await registrar({ ...compra, idProveedor });
+      expect(res.status).toBe(404);
+      expect(res.body.error.codigo).toBe('PROVEEDOR_NO_ENCONTRADO');
+    }
+    expect(await stockDe(1)).toBe(24);
+  });
 });
