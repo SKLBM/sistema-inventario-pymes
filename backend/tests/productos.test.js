@@ -273,4 +273,49 @@ describe('CP-PROD — Módulo de catálogo de productos', () => {
       email: 'encargado@comercio.cl',
     });
   });
+
+  test('CP-PROD-20: la baja queda en la bitácora con el producto y el administrador', async () => {
+    const { rows: productos } = await pool.query('SELECT sku, nombre FROM producto WHERE id_producto = 10');
+    const res = await request(app).delete('/api/productos/10').set('Authorization', `Bearer ${admin}`);
+
+    const { rows } = await pool.query(
+      `SELECT a.detalle, a.resultado, u.email
+         FROM auditoria a
+         LEFT JOIN usuario u ON u.id_usuario = a.id_usuario
+        WHERE a.evento = 'PRODUCTO_BAJA'
+        ORDER BY a.id_auditoria DESC
+        LIMIT 1`
+    );
+
+    expect(res.status).toBe(200);
+    expect(rows[0]).toEqual({
+      detalle: `Dio de baja el producto ${productos[0].sku} (${productos[0].nombre})`,
+      resultado: 'EXITOSO',
+      email: 'admin@comercio.cl',
+    });
+  });
+
+  test('CP-PROD-21: no se da de baja un producto que está en un pedido pendiente', async () => {
+    const pedido = await request(app)
+      .post('/api/pedidos-compra')
+      .set('Authorization', `Bearer ${encargado}`)
+      .send({ idProveedor: 2, detalles: [{ idProducto: 1, cantidadPedida: 10 }] });
+    const idPedido = pedido.body.datos.id_pedido;
+    const darDeBaja = () =>
+      request(app).delete('/api/productos/1').set('Authorization', `Bearer ${admin}`);
+
+    const rechazada = await darDeBaja();
+
+    expect(rechazada.status).toBe(409);
+    expect(rechazada.body.error.codigo).toBe('PRODUCTO_EN_PEDIDO_PENDIENTE');
+    expect(rechazada.body.error.mensaje).toContain(`#${idPedido}`);
+    const { rows } = await pool.query('SELECT activo FROM producto WHERE id_producto = 1');
+    expect(rows[0].activo).toBe(true);
+
+    // Con el pedido cancelado, la baja procede.
+    await request(app)
+      .post(`/api/pedidos-compra/${idPedido}/cancelar`)
+      .set('Authorization', `Bearer ${encargado}`);
+    expect((await darDeBaja()).status).toBe(200);
+  });
 });

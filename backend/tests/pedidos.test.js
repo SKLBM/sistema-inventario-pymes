@@ -250,8 +250,9 @@ describe('CP-PED — Pedidos de compra', () => {
   test('CP-PED-08 (PC6): si una entrada falla, la recepción completa se revierte', async () => {
     const { body } = await crear(PEDIDO);
     const id = body.datos.id_pedido;
-    // FER-003 se da de baja después de pedirlo: su entrada será rechazada.
-    await autorizado(request(app).delete('/api/productos/3'), admin);
+    // FER-003 queda inactivo después de pedirlo: su entrada será rechazada. La API
+    // ya no permite esa baja (CP-PROD-21), así que el estado se fuerza en la base.
+    await pool.query('UPDATE producto SET activo = FALSE WHERE id_producto = 3');
 
     const res = await recibir(id, TODO_RECIBIDO);
 

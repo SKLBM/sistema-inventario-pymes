@@ -151,10 +151,41 @@ async function actualizar(idProducto, datos, ejecutor = null) {
 /**
  * Baja lógica del producto. No se elimina físicamente para preservar la
  * trazabilidad de los movimientos históricos asociados.
+ *
+ * No se permite mientras el producto esté en un pedido pendiente: la recepción
+ * rechaza las entradas de productos inactivos, así que ese pedido ya no podría
+ * recibirse.
  */
-async function desactivar(idProducto) {
-  await obtenerPorId(idProducto);
+async function desactivar(idProducto, ejecutor = null) {
+  const producto = await obtenerPorId(idProducto);
+
+  const { rows: pendientes } = await query(
+    `SELECT pc.id_pedido
+       FROM pedido_compra pc
+       JOIN pedido_compra_detalle d ON d.id_pedido = pc.id_pedido
+      WHERE d.id_producto = $1 AND pc.estado = 'PENDIENTE'
+      ORDER BY pc.id_pedido`,
+    [idProducto]
+  );
+  if (pendientes.length > 0) {
+    const pedidos = pendientes.map((p) => p.id_pedido);
+    const lista = pedidos.map((id) => `#${id}`).join(', ');
+    const mensaje =
+      pedidos.length === 1
+        ? `El producto ${producto.sku} está en el pedido pendiente ${lista}. Reciba o cancele ese pedido antes de darlo de baja.`
+        : `El producto ${producto.sku} está en los pedidos pendientes ${lista}. Reciba o cancele esos pedidos antes de darlo de baja.`;
+    throw new AppError(mensaje, 409, 'PRODUCTO_EN_PEDIDO_PENDIENTE', { pedidos });
+  }
+
   await query('UPDATE producto SET activo = FALSE WHERE id_producto = $1', [idProducto]);
+
+  await auditoria.registrar({
+    idUsuario: ejecutor ? ejecutor.id : null,
+    evento: 'PRODUCTO_BAJA',
+    resultado: 'EXITOSO',
+    detalle: `Dio de baja el producto ${producto.sku} (${producto.nombre})`,
+  });
+
   return { idProducto, desactivado: true };
 }
 

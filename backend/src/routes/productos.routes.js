@@ -73,7 +73,7 @@ router.delete(
   autorizar('ADMINISTRADOR'),
   validar(esquemas.idParam, 'params'),
   asyncHandler(async (req, res) => {
-    res.json({ ok: true, datos: await productoService.desactivar(req.params.id) });
+    res.json({ ok: true, datos: await productoService.desactivar(req.params.id, req.usuario) });
   })
 );
 

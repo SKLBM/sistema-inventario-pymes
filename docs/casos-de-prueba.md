@@ -5,8 +5,8 @@ Ejecución automatizada con Jest y Supertest sobre la base `inventario_test`.
 
 | | |
 |---|---|
-| Total de casos ejecutados | 135 |
-| Casos aprobados | 135 |
+| Total de casos ejecutados | 137 |
+| Casos aprobados | 137 |
 | Tasa de aprobación | 100% |
 | Cobertura de la capa de lógica de negocio | 98,81% |
 | Cobertura global del backend | 98,53% |
@@ -54,6 +54,8 @@ Reproducción: `cd backend && npm test`
 | CP-PROD-17 | Proveedor habitual inexistente, en el alta y en la edición | 404 con código `PROVEEDOR_NO_ENCONTRADO` | Aprobado |
 | CP-PROD-18 | Edición que quita el proveedor y la vida útil con null | 200; ambos quedan vacíos y la unidad de compra se conserva | Aprobado |
 | CP-PROD-19 | Registro de la edición en la bitácora | Evento `PRODUCTO_MODIFICACION` con el detalle "ASE-001: stock mínimo 12 → 15" y el usuario | Aprobado |
+| CP-PROD-20 | Registro de la baja en la bitácora | Evento `PRODUCTO_BAJA` con el SKU y el nombre del producto, y el administrador que la hizo | Aprobado |
+| CP-PROD-21 | Baja de un producto que está en un pedido pendiente | 409 con código `PRODUCTO_EN_PEDIDO_PENDIENTE` y el número del pedido; el producto sigue activo. Con el pedido cancelado, la baja procede | Aprobado |
 
 ## 3. Módulo de movimientos de inventario (PC3, PC4, PC5, PC6)
 
@@ -215,7 +217,7 @@ en hora de Chile no depende de la zona horaria del servidor.
 | CP-PED-05 | Listado por estado | Pendientes por defecto; filtro en mayúsculas, minúsculas o TODOS; estado inválido 422 | Aprobado |
 | CP-PED-06 | Recepción completa | Una entrada por producto con el servicio de movimientos (motivo COMPRA, proveedor y referencia al pedido); el stock sube y el pedido queda RECIBIDO | Aprobado |
 | CP-PED-07 | Recepción de un producto con alerta activa | La alerta se cierra (PC5) | Aprobado |
-| CP-PED-08 | Recepción con un producto dado de baja después de pedirlo | 409 y nada queda registrado: ni la entrada del otro producto ni el cambio de estado | Aprobado |
+| CP-PED-08 | Recepción con un producto que quedó inactivo después de pedirlo (estado forzado en la base: la API ya no permite esa baja, ver CP-PROD-21) | 409 y nada queda registrado: ni la entrada del otro producto ni el cambio de estado | Aprobado |
 | CP-PED-09 | Recepción parcial y con un producto en 0 | Solo hay entradas por lo recibido; se guardan las cantidades recibidas | Aprobado |
 | CP-PED-10 | Recepción incompleta, con productos ajenos, todo en 0 o con cantidades negativas | 422 con el detalle; el pedido sigue pendiente y el stock no cambia | Aprobado |
 | CP-PED-11 | Recibir o cancelar un pedido ya recibido o cancelado, o inexistente | 409 con código `PEDIDO_NO_PENDIENTE`, o 404; el stock sube una sola vez | Aprobado |
