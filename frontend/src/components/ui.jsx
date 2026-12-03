@@ -206,7 +206,8 @@ export function Confirmacion({
   );
 }
 
-export function Etiqueta({ children, tono = 'neutro' }) {
+/** Etiqueta de estado. Con `ayuda`, el texto aparece al pasar el mouse. */
+export function Etiqueta({ children, tono = 'neutro', ayuda }) {
   const tonos = {
     neutro: 'bg-slate-100 text-slate-700',
     entrada: 'bg-emerald-100 text-emerald-800',
@@ -215,7 +216,10 @@ export function Etiqueta({ children, tono = 'neutro' }) {
     critico: 'bg-red-100 text-red-800',
   };
   return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${tonos[tono]}`}>
+    <span
+      title={ayuda}
+      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${ayuda ? 'cursor-help' : ''} ${tonos[tono]}`}
+    >
       {children}
     </span>
   );
