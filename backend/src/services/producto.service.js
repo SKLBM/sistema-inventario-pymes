@@ -1,9 +1,10 @@
 'use strict';
 
-const { query } = require('../config/db');
+const { query, withTransaction } = require('../config/db');
 const AppError = require('../utils/AppError');
 const auditoria = require('./auditoria.service');
 const { obtenerProveedor } = require('./catalogo.service');
+const { evaluarUmbral, cerrarAlertas } = require('./alerta.service');
 
 const SELECT_BASE = `
   SELECT p.id_producto, p.sku, p.nombre, p.precio_costo, p.stock_actual,
@@ -92,6 +93,10 @@ async function crear(datos) {
  * —categoría, proveedor habitual y vida útil— se reemplazan solo cuando vienen
  * en la solicitud, de modo que enviarlos en null los deja vacíos. La edición,
  * incluida la de aplicar el mínimo sugerido, queda en la bitácora.
+ *
+ * Tras la edición se vuelve a evaluar el umbral (PC5) en la misma transacción,
+ * porque pudo cambiar el stock mínimo: la alerta se abre si el stock queda en o
+ * bajo el mínimo y se cierra si queda por encima.
  */
 async function actualizar(idProducto, datos, ejecutor = null) {
   const antes = await obtenerPorId(idProducto);
@@ -109,32 +114,41 @@ async function actualizar(idProducto, datos, ejecutor = null) {
     await obtenerProveedor(datos.idProveedor);
   }
 
-  await query(
-    `UPDATE producto
-        SET sku            = COALESCE($2, sku),
-            nombre         = COALESCE($3, nombre),
-            id_categoria   = CASE WHEN $4::bool THEN $5::int ELSE id_categoria END,
-            precio_costo   = COALESCE($6, precio_costo),
-            stock_minimo   = COALESCE($7, stock_minimo),
-            id_proveedor   = CASE WHEN $8::bool THEN $9::int ELSE id_proveedor END,
-            unidad_compra  = COALESCE($10, unidad_compra),
-            vida_util_dias = CASE WHEN $11::bool THEN $12::int ELSE vida_util_dias END
-      WHERE id_producto = $1`,
-    [
-      idProducto,
-      datos.sku ?? null,
-      datos.nombre ?? null,
-      datos.idCategoria !== undefined,
-      datos.idCategoria ?? null,
-      datos.precioCosto ?? null,
-      datos.stockMinimo ?? null,
-      datos.idProveedor !== undefined,
-      datos.idProveedor ?? null,
-      datos.unidadCompra ?? null,
-      datos.vidaUtilDias !== undefined,
-      datos.vidaUtilDias ?? null,
-    ]
-  );
+  await withTransaction(async (client) => {
+    // El UPDATE bloquea la fila: un movimiento simultáneo espera, y el stock
+    // devuelto es el vigente al evaluar el umbral.
+    const { rows } = await client.query(
+      `UPDATE producto
+          SET sku            = COALESCE($2, sku),
+              nombre         = COALESCE($3, nombre),
+              id_categoria   = CASE WHEN $4::bool THEN $5::int ELSE id_categoria END,
+              precio_costo   = COALESCE($6, precio_costo),
+              stock_minimo   = COALESCE($7, stock_minimo),
+              id_proveedor   = CASE WHEN $8::bool THEN $9::int ELSE id_proveedor END,
+              unidad_compra  = COALESCE($10, unidad_compra),
+              vida_util_dias = CASE WHEN $11::bool THEN $12::int ELSE vida_util_dias END
+        WHERE id_producto = $1
+        RETURNING id_producto, stock_actual, stock_minimo, activo`,
+      [
+        idProducto,
+        datos.sku ?? null,
+        datos.nombre ?? null,
+        datos.idCategoria !== undefined,
+        datos.idCategoria ?? null,
+        datos.precioCosto ?? null,
+        datos.stockMinimo ?? null,
+        datos.idProveedor !== undefined,
+        datos.idProveedor ?? null,
+        datos.unidadCompra ?? null,
+        datos.vidaUtilDias !== undefined,
+        datos.vidaUtilDias ?? null,
+      ]
+    );
+    const producto = rows[0];
+    if (producto.activo) {
+      await evaluarUmbral(client, { producto, stockResultante: producto.stock_actual });
+    }
+  });
 
   const despues = await obtenerPorId(idProducto);
 
@@ -154,7 +168,8 @@ async function actualizar(idProducto, datos, ejecutor = null) {
  *
  * No se permite mientras el producto esté en un pedido pendiente: la recepción
  * rechaza las entradas de productos inactivos, así que ese pedido ya no podría
- * recibirse.
+ * recibirse. Su alerta activa, si la tiene, se resuelve: ya no hay nada que
+ * reponer.
  */
 async function desactivar(idProducto, ejecutor = null) {
   const producto = await obtenerPorId(idProducto);
@@ -177,7 +192,10 @@ async function desactivar(idProducto, ejecutor = null) {
     throw new AppError(mensaje, 409, 'PRODUCTO_EN_PEDIDO_PENDIENTE', { pedidos });
   }
 
-  await query('UPDATE producto SET activo = FALSE WHERE id_producto = $1', [idProducto]);
+  await withTransaction(async (client) => {
+    await client.query('UPDATE producto SET activo = FALSE WHERE id_producto = $1', [idProducto]);
+    await cerrarAlertas(client, idProducto);
+  });
 
   await auditoria.registrar({
     idUsuario: ejecutor ? ejecutor.id : null,

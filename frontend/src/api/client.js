@@ -120,7 +120,6 @@ export const api = {
   // Alertas
   listarAlertas: (estado = 'ACTIVA') => solicitar('/alertas', { params: { estado } }),
   productosCriticos: () => solicitar('/alertas/criticos'),
-  resolverAlerta: (id) => solicitar(`/alertas/${id}/resolver`, { method: 'PATCH' }),
 
   // Catálogo auxiliar
   listarCategorias: () => solicitar('/categorias'),

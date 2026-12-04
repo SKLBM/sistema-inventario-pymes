@@ -406,8 +406,9 @@ merecen mención:
 - **Devoluciones de clientes:** son entradas y no descuentan demanda; solo las salidas
   por venta cuentan.
 - **Mínimo aplicado:** "Aplicar" actualiza `stock_minimo` con la edición de productos
-  (y queda en la bitácora). Como hoy, la alerta se abre o se cierra con el próximo
-  movimiento; la lista de productos críticos se actualiza de inmediato.
+  (y queda en la bitácora). La edición vuelve a evaluar el umbral en la misma
+  transacción, así que la alerta se abre o se cierra en ese momento, sin esperar al
+  próximo movimiento.
 - **Recepción:** cierra el pedido; las entregas parciales en varias fechas no se
   modelan.
 - **Pedido sin proveedor:** no se permite (`id_proveedor` obligatorio). Los productos

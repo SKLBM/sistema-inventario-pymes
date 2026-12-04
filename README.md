@@ -31,7 +31,7 @@ en el código y al menos un caso de prueba automatizado que lo verifica:
 | PC5 — Evaluación de umbral mínimo | `src/services/movimiento.service.js` (`evaluarUmbral`) | CP-MOV-08 a CP-MOV-12 |
 | PC6 — Integridad transaccional | `src/config/db.js` (`withTransaction`) | CP-MOV-13, CP-MOV-14, CP-MOV-15 |
 
-El detalle de los 145 casos, incluidos los del módulo de sugerencia de compra, está en
+El detalle de los 147 casos, incluidos los del módulo de sugerencia de compra, está en
 [docs/casos-de-prueba.md](docs/casos-de-prueba.md).
 
 ---
@@ -128,7 +128,7 @@ npm run test:coverage     # con reporte de cobertura
 ```
 
 Las pruebas se ejecutan contra la base `inventario_test`, que se reinicia antes de
-cada caso. La suite (145 casos) cubre los seis puntos de control, incluyendo dos casos
+cada caso. La suite (147 casos) cubre los seis puntos de control, incluyendo dos casos
 de concurrencia: CP-MOV-15 lanza diez salidas simultáneas sobre el mismo producto y
 CP-PED-14 cinco recepciones simultáneas del mismo pedido. Las pruebas de la sugerencia
 de compra corren con la sesión de PostgreSQL en UTC, para verificar que el corte de los

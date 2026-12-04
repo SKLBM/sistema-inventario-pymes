@@ -2,6 +2,7 @@
 
 const { query, withTransaction } = require('../config/db');
 const AppError = require('../utils/AppError');
+const { evaluarUmbral } = require('./alerta.service');
 
 /**
  * Registro de movimientos de inventario.
@@ -143,61 +144,6 @@ async function registrar(
       alerta,
     };
   });
-}
-
-/**
- * PC5 - Evaluación de umbral mínimo.
- *
- * Compara el stock resultante con el mínimo configurado. Si lo alcanza o lo
- * cruza hacia abajo, genera una alerta activa (sin duplicarla si ya existe una
- * abierta para el producto). Si el stock vuelve por sobre el mínimo, cierra las
- * alertas que siguieran activas.
- */
-async function evaluarUmbral(client, { producto, stockResultante, idMovimiento }) {
-  if (stockResultante <= producto.stock_minimo) {
-    const { rows: abiertas } = await client.query(
-      `SELECT id_alerta FROM alerta WHERE id_producto = $1 AND estado = 'ACTIVA' LIMIT 1`,
-      [producto.id_producto]
-    );
-
-    if (abiertas.length > 0) {
-      await client.query(
-        `UPDATE alerta SET stock_resultante = $2, id_movimiento = $3, generada_en = NOW()
-          WHERE id_alerta = $1`,
-        [abiertas[0].id_alerta, stockResultante, idMovimiento]
-      );
-      return {
-        idAlerta: abiertas[0].id_alerta,
-        estado: 'ACTIVA',
-        stockResultante,
-        stockMinimo: producto.stock_minimo,
-        nueva: false,
-      };
-    }
-
-    const { rows } = await client.query(
-      `INSERT INTO alerta (id_producto, id_movimiento, stock_resultante, stock_minimo)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id_alerta, generada_en`,
-      [producto.id_producto, idMovimiento, stockResultante, producto.stock_minimo]
-    );
-
-    return {
-      idAlerta: rows[0].id_alerta,
-      estado: 'ACTIVA',
-      generadaEn: rows[0].generada_en,
-      stockResultante,
-      stockMinimo: producto.stock_minimo,
-      nueva: true,
-    };
-  }
-
-  await client.query(
-    `UPDATE alerta SET estado = 'RESUELTA', resuelta_en = NOW()
-      WHERE id_producto = $1 AND estado = 'ACTIVA'`,
-    [producto.id_producto]
-  );
-  return null;
 }
 
 /** Historial de movimientos con filtros por producto, tipo y rango de fechas. */

@@ -138,6 +138,8 @@ export default function Productos() {
       setFormulario(FORMULARIO_VACIO);
       setEditando(null);
       cargar();
+      // Un cambio de mínimo puede abrir o cerrar una alerta: se actualiza el contador.
+      window.dispatchEvent(new CustomEvent('inventario-actualizado'));
     } catch (fallo) {
       if (fallo.codigo === 'PC3_VALIDACION' && Array.isArray(fallo.detalles)) {
         const porCampo = {};
@@ -167,6 +169,8 @@ export default function Productos() {
         setEditando(null);
       }
       cargar();
+      // La baja resuelve la alerta activa del producto, si la tenía.
+      window.dispatchEvent(new CustomEvent('inventario-actualizado'));
     } catch (fallo) {
       setError(fallo.message);
     } finally {

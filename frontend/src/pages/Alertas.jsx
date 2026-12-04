@@ -15,14 +15,14 @@ import {
 /**
  * Vista Alertas (sección 5.5 del portafolio).
  * Lista los productos bajo el stock mínimo con acceso directo al registro de
- * entrada. Las alertas las genera automáticamente el punto de control PC5 tras
- * cada movimiento.
+ * entrada. Las alertas las abre y las cierra el punto de control PC5 cuando
+ * cambia el stock o el mínimo del producto; no se cierran a mano, porque
+ * ocultarían un faltante que sigue existiendo.
  */
 export default function Alertas() {
   const [estado, setEstado] = useState('ACTIVA');
   const [alertas, setAlertas] = useState(null);
   const [error, setError] = useState(null);
-  const [mensaje, setMensaje] = useState(null);
 
   const cargar = useCallback(() => {
     setAlertas(null);
@@ -34,25 +34,13 @@ export default function Alertas() {
 
   useEffect(cargar, [cargar]);
 
-  async function resolver(alerta) {
-    setError(null);
-    try {
-      await api.resolverAlerta(alerta.id_alerta);
-      setMensaje(`Alerta de ${alerta.producto} marcada como resuelta.`);
-      cargar();
-      window.dispatchEvent(new CustomEvent('inventario-actualizado'));
-    } catch (fallo) {
-      setError(fallo.message);
-    }
-  }
-
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Alertas de stock mínimo</h1>
           <p className="text-sm text-slate-500">
-            Generadas automáticamente cuando un producto alcanza su umbral de reposición.
+            Se abren cuando un producto llega a su mínimo y se resuelven solas al reponerlo.
           </p>
         </div>
         <div className="flex gap-2">
@@ -73,7 +61,6 @@ export default function Alertas() {
       </header>
 
       {error && <Aviso tipo="error" onCerrar={() => setError(null)}>{error}</Aviso>}
-      {mensaje && <Aviso tipo="exito" onCerrar={() => setMensaje(null)}>{mensaje}</Aviso>}
 
       <Tarjeta>
         {!alertas ? (
@@ -123,21 +110,9 @@ export default function Alertas() {
                       </Etiqueta>
                     </td>
                     <td className="py-2.5 text-right whitespace-nowrap">
-                      <div className="inline-flex gap-2">
-                        <Link to="/entrada" className={claseBoton({ variante: 'secundario', tamano: 'chico' })}>
-                          Ingresar mercadería
-                        </Link>
-                        {a.estado === 'ACTIVA' && (
-                          <Boton
-                            variante="secundario"
-                            tamano="chico"
-                            onClick={() => resolver(a)}
-                            aria-label={`Marcar resuelta la alerta de ${a.producto}`}
-                          >
-                            Marcar resuelta
-                          </Boton>
-                        )}
-                      </div>
+                      <Link to="/entrada" className={claseBoton({ variante: 'secundario', tamano: 'chico' })}>
+                        Ingresar mercadería
+                      </Link>
                     </td>
                   </tr>
                 ))}

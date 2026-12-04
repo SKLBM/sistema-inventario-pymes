@@ -2,9 +2,7 @@
 
 const express = require('express');
 const asyncHandler = require('../utils/asyncHandler');
-const { validar } = require('../middleware/validate');
 const { autenticar } = require('../middleware/auth');
-const esquemas = require('../schemas');
 const alertaService = require('../services/alerta.service');
 
 const router = express.Router();
@@ -27,15 +25,6 @@ router.get(
   asyncHandler(async (_req, res) => {
     const productos = await alertaService.productosCriticos();
     res.json({ ok: true, total: productos.length, datos: productos });
-  })
-);
-
-// PATCH /api/alertas/:id/resolver — cierre manual de una alerta
-router.patch(
-  '/:id/resolver',
-  validar(esquemas.idParam, 'params'),
-  asyncHandler(async (req, res) => {
-    res.json({ ok: true, datos: await alertaService.resolver(req.params.id) });
   })
 );
 

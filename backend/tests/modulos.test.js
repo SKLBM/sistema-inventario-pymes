@@ -56,25 +56,62 @@ describe('CP-ALE — Módulo de alertas', () => {
     expect(res.body.datos[0]).toMatchObject({ sku: 'FER-001', estado: 'ACTIVA' });
   });
 
-  test('CP-ALE-03: una alerta se puede cerrar manualmente', async () => {
-    const listado = await conEncargado('get', '/api/alertas');
-    const idAlerta = listado.body.datos[0].id_alerta;
+  // Las alertas no se cierran a mano: siguen al stock y al mínimo del producto.
+  const alertasDe = async (idProducto) =>
+    (
+      await pool.query(
+        `SELECT id_alerta, estado, id_movimiento, stock_resultante, stock_minimo,
+                generada_en, resuelta_en
+           FROM alerta WHERE id_producto = $1 ORDER BY id_alerta`,
+        [idProducto]
+      )
+    ).rows;
+  const activasDe = async (idProducto) =>
+    (await alertasDe(idProducto)).filter((a) => a.estado === 'ACTIVA');
 
-    const res = await conEncargado('patch', `/api/alertas/${idAlerta}/resolver`);
+  test('CP-ALE-03 (PC5): bajar el mínimo por debajo del stock resuelve la alerta', async () => {
+    // Tras CP-ALE-02, FER-001 tiene 4 unidades y mínimo 5.
+    const res = await conEncargado('put', '/api/productos/1').send({ stockMinimo: 3 });
 
+    const alertas = await alertasDe(1);
     expect(res.status).toBe(200);
-    expect(res.body.datos.estado).toBe('RESUELTA');
-    expect(res.body.datos.resuelta_en).not.toBeNull();
+    expect(alertas).toHaveLength(1);
+    expect(alertas[0].estado).toBe('RESUELTA');
+    expect(alertas[0].resuelta_en).not.toBeNull();
+    expect((await conEncargado('get', '/api/alertas')).body.total).toBe(0);
   });
 
-  test('CP-ALE-04: cerrar dos veces la misma alerta devuelve 404', async () => {
-    const listado = await conEncargado('get', '/api/alertas?estado=RESUELTA');
-    const idAlerta = listado.body.datos[0].id_alerta;
+  test('CP-ALE-04 (PC5): subir el mínimo hasta el stock abre una alerta sin movimiento', async () => {
+    const res = await conEncargado('put', '/api/productos/1').send({ stockMinimo: 4 });
 
-    const res = await conEncargado('patch', `/api/alertas/${idAlerta}/resolver`);
+    const activas = await activasDe(1);
+    expect(res.status).toBe(200);
+    expect(activas).toHaveLength(1);
+    expect(activas[0]).toMatchObject({ id_movimiento: null, stock_resultante: 4, stock_minimo: 4 });
+  });
 
-    expect(res.status).toBe(404);
-    expect(res.body.error.codigo).toBe('ALERTA_NO_ENCONTRADA');
+  test('CP-ALE-05 (PC5): con la alerta abierta, un mínimo nuevo la actualiza sin duplicarla', async () => {
+    const [antes] = await activasDe(1);
+
+    await conEncargado('put', '/api/productos/1').send({ stockMinimo: 10 });
+
+    const activas = await activasDe(1);
+    const listado = await conEncargado('get', '/api/alertas');
+    expect(activas).toHaveLength(1);
+    expect(activas[0]).toMatchObject({
+      id_alerta: antes.id_alerta,
+      stock_minimo: 10,
+      generada_en: antes.generada_en,
+    });
+    expect(listado.body.datos[0]).toMatchObject({ sku: 'FER-001', stock_minimo: 10 });
+  });
+
+  test('CP-ALE-06 (PC5): dar de baja un producto resuelve su alerta activa', async () => {
+    const res = await conAdmin('delete', '/api/productos/1');
+
+    expect(res.status).toBe(200);
+    expect(await activasDe(1)).toHaveLength(0);
+    expect((await conEncargado('get', '/api/alertas')).body.total).toBe(0);
   });
 });
 

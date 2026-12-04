@@ -5,10 +5,10 @@ Ejecución automatizada con Jest y Supertest sobre la base `inventario_test`.
 
 | | |
 |---|---|
-| Total de casos ejecutados | 145 |
-| Casos aprobados | 145 |
+| Total de casos ejecutados | 147 |
+| Casos aprobados | 147 |
 | Tasa de aprobación | 100% |
-| Cobertura de la capa de lógica de negocio | 98,89% |
+| Cobertura de la capa de lógica de negocio | 98,90% |
 | Cobertura global del backend | 98,60% |
 | Cobertura del módulo de sugerencia de compra | 99,63% (97,16% de ramas) |
 | Criterio de aceptación (sección 8.8) | ≥80% de casos aprobados y ≥70% de cobertura |
@@ -95,8 +95,10 @@ Módulo de mayor riesgo técnico del proyecto (sección 5.6 del portafolio).
 |--------|----------------|--------------------|--------|
 | CP-ALE-01 | Listado de productos críticos | Los tres productos bajo el mínimo del catálogo inicial | Aprobado |
 | CP-ALE-02 | Alerta generada por un movimiento | Aparece en el listado con estado activa | Aprobado |
-| CP-ALE-03 | Cierre manual de una alerta | 200, estado resuelta con fecha de resolución | Aprobado |
-| CP-ALE-04 | Cierre de una alerta ya resuelta | 404 con código `ALERTA_NO_ENCONTRADA` | Aprobado |
+| CP-ALE-03 | Se baja el mínimo por debajo del stock | La alerta activa queda resuelta, con fecha de resolución | Aprobado |
+| CP-ALE-04 | Se sube el mínimo hasta el stock | Se abre una alerta activa sin movimiento asociado, con el mínimo nuevo | Aprobado |
+| CP-ALE-05 | Se cambia el mínimo con la alerta abierta | La misma alerta toma el mínimo nuevo y conserva su fecha; no se duplica | Aprobado |
+| CP-ALE-06 | Baja de un producto con alerta activa | La alerta queda resuelta y sale del listado de activas | Aprobado |
 
 ## 5. Módulo de reportes
 
@@ -243,14 +245,17 @@ en hora de Chile no depende de la zona horaria del servidor.
 | PC2 — Autorización por rol | 9 | 9 |
 | PC3 — Validación de datos de entrada | 16 | 16 |
 | PC4 — Verificación de stock disponible | 3 | 3 |
-| PC5 — Evaluación de umbral mínimo | 10 | 10 |
+| PC5 — Evaluación de umbral mínimo | 12 | 12 |
 | PC6 — Integridad transaccional | 6 | 6 |
 
 Los casos nuevos del módulo de sugerencia de compra suman a PC1 (CP-SUG-01, CP-PED-01),
 PC2 (CP-SUG-02, CP-PED-01), PC3 (CP-PROD-16, CP-MOV-19, CP-CAT-08, CP-SUG-03,
 CP-PED-03, CP-PED-10), PC5 (CP-PED-07) y PC6 (CP-MOV-20, CP-PED-08, CP-PED-14).
 El proveedor obligatorio en las compras suma a PC3 los casos CP-MOV-22 y CP-MOV-23, y la
-baja de proveedores suma a PC2 el caso CP-CAT-10.
+baja de proveedores suma a PC2 el caso CP-CAT-10. En PC5, el cierre manual de alertas
+(antes CP-ALE-03 y CP-ALE-04) se eliminó: una alerta solo se resuelve cuando el stock
+supera el mínimo o el producto se da de baja, y se reevalúa al cambiar el mínimo
+(CP-ALE-03 a CP-ALE-06).
 
 ## Observaciones
 
