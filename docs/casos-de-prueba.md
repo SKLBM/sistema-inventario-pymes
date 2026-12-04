@@ -5,11 +5,11 @@ Ejecución automatizada con Jest y Supertest sobre la base `inventario_test`.
 
 | | |
 |---|---|
-| Total de casos ejecutados | 137 |
-| Casos aprobados | 137 |
+| Total de casos ejecutados | 141 |
+| Casos aprobados | 141 |
 | Tasa de aprobación | 100% |
-| Cobertura de la capa de lógica de negocio | 98,81% |
-| Cobertura global del backend | 98,53% |
+| Cobertura de la capa de lógica de negocio | 98,86% |
+| Cobertura global del backend | 98,57% |
 | Cobertura del módulo de sugerencia de compra | 99,63% (97,16% de ramas) |
 | Criterio de aceptación (sección 8.8) | ≥80% de casos aprobados y ≥70% de cobertura |
 | Resultado | Cumple |
@@ -122,6 +122,10 @@ Módulo de mayor riesgo técnico del proyecto (sección 5.6 del portafolio).
 | CP-CAT-07 | Edición de R y L (L = 0, mayorista) y del contacto en null | 200 con los valores nuevos y evento `PROVEEDOR_MODIFICACION` con el detalle de los cambios | Aprobado |
 | CP-CAT-08 | Frecuencia menor a 1 día o días de entrega negativos | 422 indicando `frecuenciaPedidoDias` y `diasEntrega` | Aprobado |
 | CP-CAT-09 | Edición de un proveedor inexistente | 404 con código `PROVEEDOR_NO_ENCONTRADO` | Aprobado |
+| CP-CAT-10 | El encargado intenta dar de baja un proveedor | 403 con código `PC2_ROL_INSUFICIENTE` y el proveedor sigue activo | Aprobado |
+| CP-CAT-11 | Baja de un proveedor con un pedido pendiente | 409 con código `PROVEEDOR_CON_PEDIDOS_PENDIENTES`, el número del pedido en el mensaje y el proveedor sigue activo | Aprobado |
+| CP-CAT-12 | Baja de un proveedor sin pedidos pendientes | 200; sus productos quedan sin proveedor habitual, sale del listado y queda el evento `PROVEEDOR_BAJA` con los SKU afectados | Aprobado |
+| CP-CAT-13 | Pedido, compra o nueva baja sobre un proveedor dado de baja | 404 con código `PROVEEDOR_NO_ENCONTRADO` en los tres casos | Aprobado |
 
 ## 7. Gestión de usuarios (PC2, PC3)
 
@@ -232,7 +236,7 @@ en hora de Chile no depende de la zona horaria del servidor.
 | Punto de control | Casos que lo verifican | Aprobados |
 |------------------|------------------------|-----------|
 | PC1 — Autenticación y sesión | 10 | 10 |
-| PC2 — Autorización por rol | 8 | 8 |
+| PC2 — Autorización por rol | 9 | 9 |
 | PC3 — Validación de datos de entrada | 16 | 16 |
 | PC4 — Verificación de stock disponible | 3 | 3 |
 | PC5 — Evaluación de umbral mínimo | 10 | 10 |
@@ -241,7 +245,8 @@ en hora de Chile no depende de la zona horaria del servidor.
 Los casos nuevos del módulo de sugerencia de compra suman a PC1 (CP-SUG-01, CP-PED-01),
 PC2 (CP-SUG-02, CP-PED-01), PC3 (CP-PROD-16, CP-MOV-19, CP-CAT-08, CP-SUG-03,
 CP-PED-03, CP-PED-10), PC5 (CP-PED-07) y PC6 (CP-MOV-20, CP-PED-08, CP-PED-14).
-El proveedor obligatorio en las compras suma a PC3 los casos CP-MOV-22 y CP-MOV-23.
+El proveedor obligatorio en las compras suma a PC3 los casos CP-MOV-22 y CP-MOV-23, y la
+baja de proveedores suma a PC2 el caso CP-CAT-10.
 
 ## Observaciones
 

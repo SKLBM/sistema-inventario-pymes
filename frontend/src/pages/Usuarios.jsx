@@ -330,8 +330,8 @@ export default function Usuarios() {
             <p>
               <strong className="text-slate-900">{pendiente.usuario.nombre}</strong>{' '}
               {aAdministrador
-                ? 'podrá gestionar usuarios, crear categorías y dar de baja productos.'
-                : 'pasará a encargado y dejará de poder gestionar usuarios, crear categorías y dar de baja productos.'}
+                ? 'podrá gestionar usuarios, crear categorías y dar de baja productos y proveedores.'
+                : 'pasará a encargado y dejará de poder gestionar usuarios, crear categorías y dar de baja productos y proveedores.'}
             </p>
             <p>El cambio rige desde su próximo inicio de sesión.</p>
           </>

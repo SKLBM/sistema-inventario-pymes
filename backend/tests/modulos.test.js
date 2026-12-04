@@ -239,6 +239,85 @@ describe('CP-CAT — Categorías y proveedores', () => {
     expect(res.status).toBe(404);
     expect(res.body.error.codigo).toBe('PROVEEDOR_NO_ENCONTRADO');
   });
+
+  describe('baja de un proveedor', () => {
+    // Proveedor propio de estos casos, habitual de ABA-002 (producto 12), con un
+    // pedido pendiente. Así los demás casos del archivo no se ven afectados.
+    let idProveedor;
+    let idPedido;
+
+    beforeAll(async () => {
+      const proveedor = await conEncargado('post', '/api/proveedores').send({ nombre: 'Proveedor temporal' });
+      idProveedor = proveedor.body.datos.id_proveedor;
+      await conEncargado('put', '/api/productos/12').send({ idProveedor });
+      const pedido = await conEncargado('post', '/api/pedidos-compra').send({
+        idProveedor,
+        detalles: [{ idProducto: 12, cantidadPedida: 12 }],
+      });
+      idPedido = pedido.body.datos.id_pedido;
+    });
+
+    const activo = async (id) =>
+      (await pool.query('SELECT activo FROM proveedor WHERE id_proveedor = $1', [id])).rows[0].activo;
+
+    test('CP-CAT-10 (PC2): el encargado no puede dar de baja proveedores', async () => {
+      const res = await conEncargado('delete', `/api/proveedores/${idProveedor}`);
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.codigo).toBe('PC2_ROL_INSUFICIENTE');
+      expect(await activo(idProveedor)).toBe(true);
+    });
+
+    test('CP-CAT-11: un proveedor con pedidos pendientes no se da de baja', async () => {
+      const res = await conAdmin('delete', `/api/proveedores/${idProveedor}`);
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.codigo).toBe('PROVEEDOR_CON_PEDIDOS_PENDIENTES');
+      expect(res.body.error.mensaje).toContain(`#${idPedido}`);
+      expect(await activo(idProveedor)).toBe(true);
+    });
+
+    test('CP-CAT-12: la baja deja sus productos sin proveedor, lo saca del listado y queda en la bitácora', async () => {
+      await conEncargado('post', `/api/pedidos-compra/${idPedido}/cancelar`);
+
+      const res = await conAdmin('delete', `/api/proveedores/${idProveedor}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.datos).toEqual({ idProveedor, desactivado: true, productosSinProveedor: 1 });
+      const producto = await conEncargado('get', '/api/productos/12');
+      expect(producto.body.datos.id_proveedor).toBeNull();
+      const listado = await conEncargado('get', '/api/proveedores');
+      expect(listado.body.datos.map((p) => p.id_proveedor)).not.toContain(idProveedor);
+      const { rows } = await pool.query(
+        `SELECT a.detalle, u.email FROM auditoria a JOIN usuario u USING (id_usuario)
+          WHERE a.evento = 'PROVEEDOR_BAJA' ORDER BY a.id_auditoria DESC LIMIT 1`
+      );
+      expect(rows[0]).toEqual({
+        detalle: 'Dio de baja al proveedor Proveedor temporal; quedaron sin proveedor habitual: ABA-002',
+        email: 'admin@comercio.cl',
+      });
+    });
+
+    test('CP-CAT-13: un proveedor dado de baja no admite pedidos, compras ni otra baja', async () => {
+      const pedido = await conEncargado('post', '/api/pedidos-compra').send({
+        idProveedor,
+        detalles: [{ idProducto: 12, cantidadPedida: 12 }],
+      });
+      const compra = await conEncargado('post', '/api/movimientos').send({
+        idProducto: 12,
+        tipo: 'ENTRADA',
+        cantidad: 5,
+        motivo: 'COMPRA',
+        idProveedor,
+      });
+      const otraBaja = await conAdmin('delete', `/api/proveedores/${idProveedor}`);
+
+      [pedido, compra, otraBaja].forEach((res) => {
+        expect(res.status).toBe(404);
+        expect(res.body.error.codigo).toBe('PROVEEDOR_NO_ENCONTRADO');
+      });
+    });
+  });
 });
 
 describe('CP-USU — Gestión de usuarios', () => {

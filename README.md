@@ -31,7 +31,7 @@ en el código y al menos un caso de prueba automatizado que lo verifica:
 | PC5 — Evaluación de umbral mínimo | `src/services/movimiento.service.js` (`evaluarUmbral`) | CP-MOV-08 a CP-MOV-12 |
 | PC6 — Integridad transaccional | `src/config/db.js` (`withTransaction`) | CP-MOV-13, CP-MOV-14, CP-MOV-15 |
 
-El detalle de los 137 casos, incluidos los del módulo de sugerencia de compra, está en
+El detalle de los 141 casos, incluidos los del módulo de sugerencia de compra, está en
 [docs/casos-de-prueba.md](docs/casos-de-prueba.md).
 
 ---
@@ -128,7 +128,7 @@ npm run test:coverage     # con reporte de cobertura
 ```
 
 Las pruebas se ejecutan contra la base `inventario_test`, que se reinicia antes de
-cada caso. La suite (137 casos) cubre los seis puntos de control, incluyendo dos casos
+cada caso. La suite (141 casos) cubre los seis puntos de control, incluyendo dos casos
 de concurrencia: CP-MOV-15 lanza diez salidas simultáneas sobre el mismo producto y
 CP-PED-14 cinco recepciones simultáneas del mismo pedido. Las pruebas de la sugerencia
 de compra corren con la sesión de PostgreSQL en UTC, para verificar que el corte de los
@@ -184,6 +184,7 @@ inventario-pymes/
 | `POST` | `/api/movimientos` | Registra entrada o salida (PC3–PC6) | ambos |
 | `GET` | `/api/alertas` | Alertas de stock mínimo | autenticado |
 | `PUT` | `/api/proveedores/:id` | Edición del proveedor, incluida su frecuencia de pedido y días de entrega | ambos |
+| `DELETE` | `/api/proveedores/:id` | Baja lógica del proveedor; sus productos quedan sin proveedor habitual | administrador |
 | `GET` | `/api/reposicion/sugerencias` | Sugerencia de compra por proveedor | ambos |
 | `GET` | `/api/pedidos-compra` | Pedidos de compra por estado | ambos |
 | `POST` | `/api/pedidos-compra` | Crea un pedido pendiente | ambos |
@@ -206,7 +207,8 @@ Medidas incorporadas según el OWASP Top 10 (sección 6.5 del portafolio):
 - Variables sensibles fuera del repositorio (`.env` no versionado).
 - Manejo centralizado de errores, sin exponer trazas al cliente.
 - Bitácora de accesos, intentos denegados, cambios sobre las cuentas, ediciones de
-  productos y proveedores, y alta, recepción y cancelación de pedidos de compra.
+  productos y proveedores, bajas de productos y proveedores, y alta, recepción y
+  cancelación de pedidos de compra.
 
 ## Respaldos
 

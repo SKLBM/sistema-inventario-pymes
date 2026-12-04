@@ -127,6 +127,7 @@ export const api = {
   listarProveedores: () => solicitar('/proveedores'),
   crearProveedor: (datos) => solicitar('/proveedores', { method: 'POST', body: datos }),
   actualizarProveedor: (id, datos) => solicitar(`/proveedores/${id}`, { method: 'PUT', body: datos }),
+  desactivarProveedor: (id) => solicitar(`/proveedores/${id}`, { method: 'DELETE' }),
 
   // Sugerencia de compra y pedidos de compra
   sugerenciasCompra: (params) => solicitar('/reposicion/sugerencias', { params }),

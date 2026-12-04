@@ -61,4 +61,15 @@ proveedores.put(
   })
 );
 
+// DELETE /api/proveedores/:id — baja lógica, solo administrador (PC2)
+proveedores.delete(
+  '/:id',
+  autorizar('ADMINISTRADOR'),
+  validar(esquemas.idParam, 'params'),
+  asyncHandler(async (req, res) => {
+    const resultado = await catalogoService.desactivarProveedor(req.params.id, req.usuario);
+    res.json({ ok: true, datos: resultado });
+  })
+);
+
 module.exports = { categorias, proveedores };

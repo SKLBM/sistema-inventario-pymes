@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { Aviso, Boton, Campo, Cargando, Entrada, Tarjeta, Vacio } from '../components/ui.jsx';
+import {
+  Aviso,
+  Boton,
+  Campo,
+  Cargando,
+  Confirmacion,
+  Entrada,
+  Tarjeta,
+  Vacio,
+} from '../components/ui.jsx';
 
 const FORMULARIO_VACIO = {
   nombre: '',
@@ -12,15 +21,18 @@ const FORMULARIO_VACIO = {
 };
 
 const dias = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
+const productos = (n) => `${n} ${n === 1 ? 'producto' : 'productos'}`;
 
 /**
  * Vista Proveedores. Además de los datos de contacto, cada proveedor tiene la
  * frecuencia con que se le hace pedido (R) y los días que demora en entregar
- * (L), que la sugerencia de compra usa para calcular cuánto pedir.
+ * (L), que la sugerencia de compra usa para calcular cuánto pedir. Solo el
+ * administrador puede dar de baja a un proveedor.
  */
 export default function Proveedores() {
   const { puede } = useAuth();
   const puedeEditar = puede('ADMINISTRADOR', 'ENCARGADO');
+  const puedeDarDeBaja = puede('ADMINISTRADOR');
 
   const [proveedores, setProveedores] = useState(null);
   const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
@@ -105,6 +117,37 @@ export default function Proveedores() {
       }
     } finally {
       setEnviando(false);
+    }
+  }
+
+  // Proveedor cuya baja espera confirmación.
+  const [bajaPendiente, setBajaPendiente] = useState(null);
+  const [dandoDeBaja, setDandoDeBaja] = useState(false);
+
+  async function confirmarBaja() {
+    const proveedor = bajaPendiente;
+    setError(null);
+    setMensaje(null);
+    setDandoDeBaja(true);
+    try {
+      const { datos } = await api.desactivarProveedor(proveedor.id_proveedor);
+      setMensaje(
+        datos.productosSinProveedor > 0
+          ? `${proveedor.nombre} fue dado de baja. ${productos(datos.productosSinProveedor)} ${
+              datos.productosSinProveedor === 1 ? 'quedó' : 'quedaron'
+            } sin proveedor habitual.`
+          : `${proveedor.nombre} fue dado de baja.`
+      );
+      if (editando === proveedor.id_proveedor) {
+        setMostrarFormulario(false);
+        setEditando(null);
+      }
+      cargar();
+    } catch (fallo) {
+      setError(fallo.message);
+    } finally {
+      setDandoDeBaja(false);
+      setBajaPendiente(null);
     }
   }
 
@@ -238,17 +281,29 @@ export default function Proveedores() {
                     <td className="py-2.5 pr-4 tabular-nums">
                       {p.dias_entrega === 0 ? 'El mismo día' : dias(p.dias_entrega)}
                     </td>
-                    <td className="py-2.5 text-right">
-                      {puedeEditar && (
-                        <Boton
-                          variante="secundario"
-                          tamano="chico"
-                          onClick={() => abrirEdicion(p)}
-                          aria-label={`Editar ${p.nombre}`}
-                        >
-                          Editar
-                        </Boton>
-                      )}
+                    <td className="py-2.5 text-right whitespace-nowrap">
+                      <div className="inline-flex gap-2">
+                        {puedeEditar && (
+                          <Boton
+                            variante="secundario"
+                            tamano="chico"
+                            onClick={() => abrirEdicion(p)}
+                            aria-label={`Editar ${p.nombre}`}
+                          >
+                            Editar
+                          </Boton>
+                        )}
+                        {puedeDarDeBaja && (
+                          <Boton
+                            variante="peligroSuave"
+                            tamano="chico"
+                            onClick={() => setBajaPendiente(p)}
+                            aria-label={`Dar de baja a ${p.nombre}`}
+                          >
+                            Dar de baja
+                          </Boton>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -257,6 +312,36 @@ export default function Proveedores() {
           </div>
         )}
       </Tarjeta>
+
+      <Confirmacion
+        abierta={Boolean(bajaPendiente)}
+        titulo="¿Dar de baja este proveedor?"
+        textoConfirmar={dandoDeBaja ? 'Dando de baja...' : 'Dar de baja'}
+        onConfirmar={confirmarBaja}
+        onCancelar={() => setBajaPendiente(null)}
+        ocupado={dandoDeBaja}
+      >
+        {bajaPendiente && (
+          <>
+            <p>
+              <strong className="text-slate-900">{bajaPendiente.nombre}</strong> dejará de aparecer
+              en el listado y no se le podrán hacer pedidos ni registrar compras.
+            </p>
+            {bajaPendiente.total_productos > 0 && (
+              <p>
+                Es el proveedor habitual de {productos(bajaPendiente.total_productos)}:{' '}
+                {bajaPendiente.total_productos === 1 ? 'quedará' : 'quedarán'} sin proveedor y en la
+                sugerencia de compra se {bajaPendiente.total_productos === 1 ? 'verá' : 'verán'} bajo
+                «Sin proveedor» hasta que les asigne otro.
+              </p>
+            )}
+            <p>
+              Sus pedidos y compras anteriores se conservan. La baja no se puede deshacer desde el
+              sistema.
+            </p>
+          </>
+        )}
+      </Confirmacion>
     </div>
   );
 }
