@@ -5,11 +5,11 @@ Ejecución automatizada con Jest y Supertest sobre la base `inventario_test`.
 
 | | |
 |---|---|
-| Total de casos ejecutados | 141 |
-| Casos aprobados | 141 |
+| Total de casos ejecutados | 145 |
+| Casos aprobados | 145 |
 | Tasa de aprobación | 100% |
-| Cobertura de la capa de lógica de negocio | 98,86% |
-| Cobertura global del backend | 98,57% |
+| Cobertura de la capa de lógica de negocio | 98,89% |
+| Cobertura global del backend | 98,60% |
 | Cobertura del módulo de sugerencia de compra | 99,63% (97,16% de ramas) |
 | Criterio de aceptación (sección 8.8) | ≥80% de casos aprobados y ≥70% de cobertura |
 | Resultado | Cumple |
@@ -140,6 +140,10 @@ Módulo de mayor riesgo técnico del proyecto (sección 5.6 del portafolio).
 | CP-USU-07 | El administrador desactiva su propia cuenta | 409 con código `AUTO_DESACTIVACION` | Aprobado |
 | CP-USU-08 | Inicio de sesión con cuenta desactivada | 403 con código `PC1_CUENTA_INACTIVA` | Aprobado |
 | CP-USU-09 | Modificación de un usuario inexistente | 404 con código `USUARIO_NO_ENCONTRADO` | Aprobado |
+| CP-USU-10 | Quitar el rol al único administrador activo | 409 con código `ULTIMO_ADMINISTRADOR` y el rol no cambia | Aprobado |
+| CP-USU-11 | Quitar el rol a un administrador cuando hay otro activo | 200 y el cambio se aplica | Aprobado |
+| CP-USU-12 | Una sesión abierta antes de perder el rol intenta desactivar al último administrador | 409 con código `ULTIMO_ADMINISTRADOR`: la regla se revisa contra la base de datos, no contra el token | Aprobado |
+| CP-USU-13 | El administrador se desactiva editando su propia cuenta | 409 con código `AUTO_DESACTIVACION` | Aprobado |
 
 ## 8. Comportamiento general de la API
 

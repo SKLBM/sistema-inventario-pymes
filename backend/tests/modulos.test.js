@@ -12,6 +12,7 @@ const {
   request,
   PASSWORD,
   reiniciarBaseDatos,
+  obtenerToken,
   tokenAdmin,
   tokenEncargado,
 } = require('./helpers');
@@ -421,6 +422,70 @@ describe('CP-USU — Gestión de usuarios', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error.codigo).toBe('USUARIO_NO_ENCONTRADO');
+  });
+
+  describe('debe quedar al menos un administrador activo', () => {
+    // Tras CP-USU-08, admin@comercio.cl es el único administrador activo.
+    let idAdmin;
+    let idRespaldo;
+    let respaldo;
+
+    beforeAll(async () => {
+      const perfil = await conAdmin('get', '/api/auth/perfil');
+      idAdmin = perfil.body.datos.id;
+    });
+
+    const estadoDe = async (id) =>
+      (await pool.query('SELECT rol, activo FROM usuario WHERE id_usuario = $1', [id])).rows[0];
+    const conRespaldo = (metodo, ruta) =>
+      request(app)[metodo](ruta).set('Authorization', `Bearer ${respaldo}`);
+
+    test('CP-USU-10: al único administrador activo no se le puede quitar el rol', async () => {
+      const res = await conAdmin('put', `/api/usuarios/${idAdmin}`).send({ rol: 'ENCARGADO' });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.codigo).toBe('ULTIMO_ADMINISTRADOR');
+      expect(await estadoDe(idAdmin)).toEqual({ rol: 'ADMINISTRADOR', activo: true });
+    });
+
+    test('CP-USU-11: con otro administrador activo, el rol sí se puede quitar', async () => {
+      const alta = await conAdmin('post', '/api/usuarios').send({
+        nombre: 'Administrador de respaldo',
+        email: 'respaldo@comercio.cl',
+        password: 'ClaveSegura2026',
+        rol: 'ADMINISTRADOR',
+      });
+      idRespaldo = alta.body.datos.id_usuario;
+      respaldo = await obtenerToken('respaldo@comercio.cl', 'ClaveSegura2026');
+
+      const res = await conRespaldo('put', `/api/usuarios/${idAdmin}`).send({ rol: 'ENCARGADO' });
+
+      expect(res.status).toBe(200);
+      expect(await estadoDe(idAdmin)).toEqual({ rol: 'ENCARGADO', activo: true });
+    });
+
+    test('CP-USU-12: una sesión abierta antes de perder el rol no puede desactivar al último administrador', async () => {
+      // El token de admin@comercio.cl todavía dice ADMINISTRADOR, aunque en la
+      // base ya es ENCARGADO: la regla se revisa contra la base de datos.
+      const res = await conAdmin('delete', `/api/usuarios/${idRespaldo}`);
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.codigo).toBe('ULTIMO_ADMINISTRADOR');
+      expect(await estadoDe(idRespaldo)).toEqual({ rol: 'ADMINISTRADOR', activo: true });
+
+      const restituido = await conRespaldo('put', `/api/usuarios/${idAdmin}`).send({
+        rol: 'ADMINISTRADOR',
+      });
+      expect(restituido.status).toBe(200);
+    });
+
+    test('CP-USU-13: tampoco se puede desactivar la propia cuenta editándola', async () => {
+      const res = await conAdmin('put', `/api/usuarios/${idAdmin}`).send({ activo: false });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.codigo).toBe('AUTO_DESACTIVACION');
+      expect(await estadoDe(idAdmin)).toEqual({ rol: 'ADMINISTRADOR', activo: true });
+    });
   });
 });
 

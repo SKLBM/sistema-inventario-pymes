@@ -1,6 +1,6 @@
 'use strict';
 
-const { query } = require('../config/db');
+const { query, withTransaction } = require('../config/db');
 const AppError = require('../utils/AppError');
 const { hashearPassword } = require('./auth.service');
 const auditoria = require('./auditoria.service');
@@ -42,6 +42,26 @@ async function crear({ nombre, email, password, rol }, ejecutor) {
   return rows[0];
 }
 
+/**
+ * Debe quedar al menos un administrador activo. Se llama dentro de la
+ * transacción del cambio, antes de quitarle el rol o desactivar a `idUsuario`.
+ * El FOR UPDATE bloquea a los administradores activos: si dos cambios llegan a
+ * la vez, el segundo espera y vuelve a contar con el resultado del primero.
+ */
+async function verificarQuedaAdministrador(client, idUsuario) {
+  const { rows } = await client.query(
+    "SELECT id_usuario FROM usuario WHERE rol = 'ADMINISTRADOR' AND activo FOR UPDATE"
+  );
+  const esAdministrador = rows.some((r) => r.id_usuario === Number(idUsuario));
+  if (esAdministrador && rows.length === 1) {
+    throw new AppError(
+      'Debe quedar al menos un administrador activo. Asigne el rol a otro usuario antes.',
+      409,
+      'ULTIMO_ADMINISTRADOR'
+    );
+  }
+}
+
 async function actualizar(idUsuario, datos, ejecutor) {
   const { rows: existentes } = await query('SELECT id_usuario FROM usuario WHERE id_usuario = $1', [
     idUsuario,
@@ -49,19 +69,28 @@ async function actualizar(idUsuario, datos, ejecutor) {
   if (!existentes[0]) {
     throw new AppError('El usuario indicado no existe.', 404, 'USUARIO_NO_ENCONTRADO');
   }
+  if (datos.activo === false && Number(idUsuario) === Number(ejecutor.id)) {
+    throw new AppError('No puede desactivar su propia cuenta.', 409, 'AUTO_DESACTIVACION');
+  }
 
   const passwordHash = datos.password ? await hashearPassword(datos.password) : null;
 
-  const { rows } = await query(
-    `UPDATE usuario
-        SET nombre        = COALESCE($2, nombre),
-            rol           = COALESCE($3, rol),
-            activo        = COALESCE($4, activo),
-            password_hash = COALESCE($5, password_hash)
-      WHERE id_usuario = $1
-      RETURNING id_usuario, nombre, email, rol, activo, creado_en`,
-    [idUsuario, datos.nombre ?? null, datos.rol ?? null, datos.activo ?? null, passwordHash]
-  );
+  const rows = await withTransaction(async (client) => {
+    if (datos.rol === 'ENCARGADO' || datos.activo === false) {
+      await verificarQuedaAdministrador(client, idUsuario);
+    }
+    const resultado = await client.query(
+      `UPDATE usuario
+          SET nombre        = COALESCE($2, nombre),
+              rol           = COALESCE($3, rol),
+              activo        = COALESCE($4, activo),
+              password_hash = COALESCE($5, password_hash)
+        WHERE id_usuario = $1
+        RETURNING id_usuario, nombre, email, rol, activo, creado_en`,
+      [idUsuario, datos.nombre ?? null, datos.rol ?? null, datos.activo ?? null, passwordHash]
+    );
+    return resultado.rows;
+  });
 
   await auditoria.registrar({
     idUsuario: ejecutor.id,
@@ -79,11 +108,15 @@ async function desactivar(idUsuario, ejecutor) {
     throw new AppError('No puede desactivar su propia cuenta.', 409, 'AUTO_DESACTIVACION');
   }
 
-  const { rows } = await query(
-    `UPDATE usuario SET activo = FALSE WHERE id_usuario = $1
-     RETURNING id_usuario, nombre, email, rol, activo`,
-    [idUsuario]
-  );
+  const rows = await withTransaction(async (client) => {
+    await verificarQuedaAdministrador(client, idUsuario);
+    const resultado = await client.query(
+      `UPDATE usuario SET activo = FALSE WHERE id_usuario = $1
+       RETURNING id_usuario, nombre, email, rol, activo`,
+      [idUsuario]
+    );
+    return resultado.rows;
+  });
   if (!rows[0]) {
     throw new AppError('El usuario indicado no existe.', 404, 'USUARIO_NO_ENCONTRADO');
   }

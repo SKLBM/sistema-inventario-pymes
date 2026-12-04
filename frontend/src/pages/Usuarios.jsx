@@ -115,6 +115,15 @@ export default function Usuarios() {
 
   const aAdministrador = pendiente?.usuario.rol !== 'ADMINISTRADOR';
 
+  // Debe quedar al menos un administrador activo (el backend también lo exige).
+  const administradoresActivos = (usuarios || []).filter(
+    (u) => u.rol === 'ADMINISTRADOR' && u.activo
+  ).length;
+  const esUltimoAdministrador = (u) =>
+    u.rol === 'ADMINISTRADOR' && u.activo && administradoresActivos === 1;
+  const MOTIVO_ULTIMO_ADMINISTRADOR =
+    'Es el único administrador activo. Dé el rol de administrador a otro usuario antes.';
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -221,23 +230,32 @@ export default function Usuarios() {
                     </td>
                     <td className="py-2.5 text-right whitespace-nowrap">
                       <div className="inline-flex gap-2">
-                        <Boton
-                          variante="secundario"
-                          tamano="chico"
-                          onClick={() => setPendiente({ accion: 'rol', usuario: u })}
-                          aria-label={`Cambiar el rol de ${u.nombre}`}
-                        >
-                          Cambiar rol
-                        </Boton>
-                        {u.activo && u.id_usuario !== usuarioActual?.id && (
+                        {/* El title va en un span: un botón deshabilitado no siempre muestra el suyo. */}
+                        <span title={esUltimoAdministrador(u) ? MOTIVO_ULTIMO_ADMINISTRADOR : undefined}>
                           <Boton
-                            variante="peligroSuave"
+                            variante="secundario"
                             tamano="chico"
-                            onClick={() => setPendiente({ accion: 'baja', usuario: u })}
-                            aria-label={`Desactivar a ${u.nombre}`}
+                            disabled={esUltimoAdministrador(u)}
+                            onClick={() => setPendiente({ accion: 'rol', usuario: u })}
+                            aria-label={`Cambiar el rol de ${u.nombre}`}
                           >
-                            Desactivar
+                            Cambiar rol
                           </Boton>
+                        </span>
+                        {u.activo && u.id_usuario !== usuarioActual?.id && (
+                          <span
+                            title={esUltimoAdministrador(u) ? MOTIVO_ULTIMO_ADMINISTRADOR : undefined}
+                          >
+                            <Boton
+                              variante="peligroSuave"
+                              tamano="chico"
+                              disabled={esUltimoAdministrador(u)}
+                              onClick={() => setPendiente({ accion: 'baja', usuario: u })}
+                              aria-label={`Desactivar a ${u.nombre}`}
+                            >
+                              Desactivar
+                            </Boton>
+                          </span>
                         )}
                       </div>
                     </td>
